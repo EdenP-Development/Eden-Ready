@@ -2,7 +2,7 @@
 ## Experience
 Calm, approachable, professional, not alarmist or cartoonish. Working identity Safety · Preparedness · Resilience. Proposed restrained green/slate neutral palette, high contrast, clear typography, no decorative clutter. Color never sole meaning. Final logo/palette unapproved. No forced audio or animation.
 ## Navigation
-Workspace (household/business/custom), Plans, Map Studio, Checklists, Knowledge, Documents; optional equipment, schedule, drills, findings, risk, incident and continuity modules as implemented. Show relevant tools; do not force a wizard or all fields. Quick response access prominent, usable without network, license or unnecessary menus; test lock/access tradeoffs before release.
+Workspace (Residence, Business, Property, Other), Plans, Map Studio, Checklists, Knowledge, Documents; optional equipment, schedule, drills, findings, risk, incident and continuity modules as implemented. Show relevant tools; do not force a wizard or all fields. Quick response access prominent, usable without network, license or unnecessary menus; test lock/access tradeoffs before release.
 ## Planning
 Guided questions or direct editor, reusable people/roles/locations/resources, primary and backup plans, plain and professional terms. Distinguish draft/published revision; changes flag dependent published records rather than silently rewrite. User chooses detail. Print family quick cards and formal documents from same records.
 ## Map Studio
@@ -18,3 +18,6 @@ Free: knowledge, basic plans/maps/print/checklists/backup/response. Essentials: 
 
 ## Personalized workspaces and date-based organization — owner direction 2026-12-06
 Optional manual setup: workspace type, industry, country/state, optional county/municipality, selected hazards, planning start date, relevant modules and schedule preferences. No GPS, mandatory address or external lookup. Setup is skippable and editable. Dashboard shows relevant plans, upcoming/overdue/completed activities and date filters (today, week, month, custom range); archive/history remains searchable. Recurrence uses user-selected anchor date, frequency, local time and calendar rules; preserve completed records on schedule edits. Knowledge Library remains complete and free for all users, with search, categories, jurisdiction, industry, hazard, source type and review-date filters; personalized suggestions never hide essential information or imply applicability. Default to relevant suggestions, not automatic task creation. Unsupported regions and unknown applicability are explicit.
+
+## Workspace taxonomy — owner decision 2026-12-06
+Use exactly four top-level setup categories: Residence, Business, Property, Other. Residence covers homes/apartments and individual or family living spaces; Business covers commercial operations; Property covers land, farms and other sites; Other supports custom purposes. These are editable starting categories for suggestions, not feature or entitlement restrictions. Optional subtype details may refine suggestions; overlapping use cases are permitted. Full free Knowledge Library remains accessible regardless of selection.
