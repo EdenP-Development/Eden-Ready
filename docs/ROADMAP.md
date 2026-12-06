@@ -1,0 +1,10 @@
+# Roadmap
+- ER-00: concept foundation (documented in hub PR #3).
+- ER-01: public repo and product docs (in progress; executable setup deferred until platform decision).
+- ER-02: compare native Compose and portable vector model approaches with minimal map spike; document platform decision, dependencies, desktop path and acceptance.
+- ER-03: pinned starter, CI, local workspace and storage baseline; signing plan before persistent APK.
+- ER-04: Map Studio draw/edit walls, doors, exits, routes, rally points, undo and save.
+- ER-05: linked household plan and contingencies.
+- ER-06: local PDF/image and portable project export/import; failure, restart and offline tests.
+- ER-07: integrated household fire and small-business evacuation synthetic scenarios; physical/device/print checks.
+- Later: free reviewed knowledge library, inspections, schedules, corrective actions, professional documents, industry pilot, optional paid unlocks. No dates or release authorization.
