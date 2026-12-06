@@ -16,3 +16,6 @@ Manual, editable workspace preferences and date-based schedules/views; complete 
 
 ## Workspace labels — owner decision
 Use Residence, Business, Property, Other as the four generalized setup options. Editable, non-restrictive categories; optional subtypes later. See Design Bible. No implementation yet.
+
+## Competitive research checkpoint
+Initial RES-14 desk study: [competitive landscape](research/briefs/RES-14-2026-12-06-COMPETITIVE-LANDSCAPE.md). Household, mapping, safety and business planning competitors identified; no hands-on tests or unique-market claims. ER-02 and ER-SIGN-01 remain next technical priorities; org secrets unconfigured in recorded evidence.
