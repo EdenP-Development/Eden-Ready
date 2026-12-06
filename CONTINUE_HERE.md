@@ -4,3 +4,6 @@ Public organization repository verified; concept documents transferred from hub 
 
 ## Mandatory signing gate — owner reminder 2026-12-06
 Track [ER-SIGN-01](https://github.com/EdenP-Development/Eden-Ready/issues/2). Plan identity alongside ER-02/03; complete dedicated internal signer, two independently recoverable encrypted backups, two scoped organization Actions secrets, trusted signing preflight and signed upgrade proof before any persistent APK distribution. Disposable CI only until gate passes. No keys or secrets configured yet; production channel separate. Never rotate existing keys or change package ID for convenience.
+
+## Research-intensive development — owner direction 2026-12-06
+Read [research library](research/README.md) and [agenda](research/RESEARCH_INDEX.md). RES-01/02 start alongside ER-02; research is continuous, feature-led and source-traceable. Candidate sources are not approved content. No safety content promoted yet.
