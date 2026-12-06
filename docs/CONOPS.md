@@ -12,3 +12,6 @@ Plan: household and business EAP/ERP/EOP, hazard-specific procedures, roles, acc
 No dispatch, alert guarantees, compliance certification, structural assessment, automated legal conclusions, employee medical records or live tracking. No employer proprietary materials. Professional quality does not establish compliance. Users verify applicability, review plans, secure devices and exports and maintain backups; developer remains responsible for responsible design, accurate disclosures and defect correction. Legal review before commercial release; disclaimers not blanket immunity.
 ## Initial success
 A synthetic household fire plan and a small-business evacuation map can be created, saved, reopened offline and printed legibly. Existing plan access and export never depend on billing. No real customer records in Git or CI.
+
+## Workspace categories
+Owner-selected top-level categories: Residence, Business, Property, Other. Categories personalize setup and suggestions without restricting available tools or free knowledge. Household remains an audience/use case, not the top-level category label.
