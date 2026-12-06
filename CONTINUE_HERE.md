@@ -13,3 +13,6 @@ Follow [evergreen content policy](docs/EVERGREEN_CONTENT_POLICY.md): research-he
 
 ## Personalized workspace and jurisdiction scope — owner direction
 Manual, editable workspace preferences and date-based schedules/views; complete free searchable knowledge library independent of workspace filters. Federal/selected state focus; note local variation and direct users to relevant local authorities, allow custom local references, no exhaustive county coverage or automatic applicability claims. See Design Bible and Evergreen Content Policy. No implementation yet.
+
+## Workspace labels — owner decision
+Use Residence, Business, Property, Other as the four generalized setup options. Editable, non-restrictive categories; optional subtypes later. See Design Bible. No implementation yet.
