@@ -7,3 +7,6 @@ Track [ER-SIGN-01](https://github.com/EdenP-Development/Eden-Ready/issues/2). Pl
 
 ## Research-intensive development — owner direction 2026-12-06
 Read [research library](research/README.md) and [agenda](research/RESEARCH_INDEX.md). RES-01/02 start alongside ER-02; research is continuous, feature-led and source-traceable. Candidate sources are not approved content. No safety content promoted yet.
+
+## Evergreen maintenance — owner direction
+Follow [evergreen content policy](docs/EVERGREEN_CONTENT_POLICY.md): research-heavy development, durable local tools, dated source references and user-confirmed applicability; no live regulatory service or fixed weekly/monthly update commitment. Promptly address material safety defects. No architecture or signing gate changes.
