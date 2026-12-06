@@ -1,0 +1,14 @@
+# Evergreen content and sustainable maintenance policy
+2026-12-06 | Owner direction. Product design policy, not legal clearance or evidence of implementation.
+## Intent
+Research deeply; avoid operating a live regulatory service or committing to weekly/monthly releases. The local planning, mapping, inspection and document engines must remain useful independent of reference updates. Essential knowledge and safety corrections remain free.
+## Content tiers
+- Durable principles: teach reviewed general methods, with sources and limits.
+- Hazard guidance: use reviewed, dated official guidance, link exact official pages and retain useful offline instructions. Do not substitute a link/disclaimer for accurate critical instructions.
+- Volatile legal/industry requirements: prefer official links and plain-language scope explanations; include specific dated examples only when reviewed and useful. Do not imply comprehensive coverage or current applicability. No hard-coded universal legal schedules, automatic compliance verdicts or live monitoring claims.
+## User-controlled verification
+Allow users to enter their applicable jurisdiction, authority, citations, confirmation date and recurrence; distinguish sample schedules from verified user requirements. Show source, review date, applicability and verification status alongside relevant templates and exports. State that rules may change and official sources/authority should be consulted before adoption, inspections or material changes. Offline access never blocked by a stale reference, but stale/unknown status remains visible. Never silently rewrite approved plans or schedules. No forced cloud, live API, scraping or automated legal interpretation.
+## Maintenance
+Review proportionately at relevant releases and when credible changes, broken links, defects or safety concerns are identified; prioritize material safety corrections promptly, withdraw or correct unsafe content rather than rely on disclaimers. Define review triggers per content entry; no blanket update cadence or guarantee of currency. Keep content separate from executable logic and versioned locally; optional content-only distribution may be evaluated if justified, not required infrastructure. Platform/security updates and legal obligations still apply. Avoid promising indefinite maintenance or guaranteed compliance.
+## Acceptance
+A local plan, map and recurring checklist operate without network or reference refresh. A sample regulation can be marked unverified, linked to an official source, confirmed by the user and edited without an app release. Published/exported records preserve their revision and source status. Safety-critical content has reviewed evidence and qualified review where necessary; unknowns are explicit. No claim that disclaimers transfer all liability.
