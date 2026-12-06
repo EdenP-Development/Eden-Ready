@@ -28,3 +28,6 @@ Owner explicitly prefers assistant-generated signing values and direct organizat
 
 ## ER-SIGN-01 owner configuration checkpoint
 Owner confirms both organization secrets created. Exact selected-repository scope and secret access not independently verified. Trusted-main-only workflow `.github/workflows/signing-preflight.yml` committed at c74ef58f5af974e3afb08d6ba47d922c48f864d4; checks original pinned certificate and synthetic JAR signing without publishing artifacts. Initial push-run lookup returned no runs; verification pending. If needed dispatch workflow on main. Do not regenerate the signer. Owner recovery copies, permanent package ID and signed APK upgrade proof remain pending; no persistent APK distribution yet.
+
+## Signing preflight evidence — PASS
+GitHub Actions [run 47693795572](https://github.com/EdenP-Development/Eden-Ready/actions/runs/47693795572), job 146222049861, completed successfully; certificate/private-key verification step passed at workflow commit c74ef58f5af974e3afb08d6ba47d922c48f864d4. Both secrets accessible to Eden-Ready and match pinned original certificate. Exclusive selected-repository access not independently inspected. Owner recovery backups, package identity, trusted APK signing and signed upgrade/data-preservation proof remain pending. No APK distributed.
