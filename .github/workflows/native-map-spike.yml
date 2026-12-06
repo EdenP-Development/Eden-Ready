@@ -1,0 +1,57 @@
+name: ER-02D native map comparison
+on:
+  push:
+    paths: ['spikes/native-map/**', '.github/workflows/native-map-spike.yml']
+  pull_request:
+    paths: ['spikes/native-map/**', '.github/workflows/native-map-spike.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Generate isolated pinned starter
+        run: |
+          git clone --no-checkout https://github.com/EdenP-Development/Eden-Development-Standards.git "$RUNNER_TEMP/hub"
+          git -C "$RUNNER_TEMP/hub" checkout --detach 7325ef229eb002d0e883fd01aead3a758c24109b
+          node "$RUNNER_TEMP/hub/starters/android/v0.1/init.mjs" "Eden Ready Spike" org.edenready.spike "$RUNNER_TEMP/native"
+          target="$RUNNER_TEMP/native/app/src/main/kotlin/org/edenready/spike"
+          cp spikes/native-map/MapGeometry.kt spikes/native-map/MapCanvas.kt "$target/"
+          cat > "$target/MainActivity.kt" <<'EOF'
+          package org.edenready.spike
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.compose.material3.MaterialTheme
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContent { MaterialTheme { MapCanvasProbe() } }
+              }
+          }
+          EOF
+          mkdir -p "$RUNNER_TEMP/native/app/src/test/kotlin/org/edenready/spike"
+          cp spikes/native-map/MapGeometryProbe.kt "$RUNNER_TEMP/native/app/src/test/kotlin/org/edenready/spike/"
+          cat > "$RUNNER_TEMP/native/app/src/test/kotlin/org/edenready/spike/GeometryTest.kt" <<'EOF'
+          package org.edenready.spike
+          import org.junit.Test
+          class GeometryTest { @Test fun geometry() { main() } }
+          EOF
+          # Disposable spike replaces demo activity; do not compile or execute demo-specific instrumentation.
+      - name: Compile and verify geometry
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+          gradle -p "$RUNNER_TEMP/native" :core:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+          python "$RUNNER_TEMP/native/scripts/verify_tests.py" "$RUNNER_TEMP/native/app/build/test-results/testDebugUnitTest" 1
