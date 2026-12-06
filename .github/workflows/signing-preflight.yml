@@ -1,0 +1,36 @@
+name: ER-SIGN-01 signing preflight
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/signing-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'EdenP-Development/Eden-Ready'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify pinned certificate and private-key operation
+        shell: bash
+        env:
+          SIGN_KEY: ${{ secrets.EDEN_READY_INTERNAL_KEYSTORE_BASE64 }}
+          SIGN_PASSWORD: ${{ secrets.EDEN_READY_INTERNAL_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$SIGN_KEY" && test -n "$SIGN_PASSWORD" || { echo 'Signing inputs missing'; exit 1; }
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s' "$SIGN_KEY" | base64 --decode > "$tmp/key.p12"
+          unset SIGN_KEY
+          keytool -exportcert -alias eden-ready-internal -keystore "$tmp/key.p12" -storetype PKCS12 -storepass:env SIGN_PASSWORD -file "$tmp/cert.der" >/dev/null
+          actual=$(sha256sum "$tmp/cert.der" | cut -d ' ' -f 1)
+          test "$actual" = '0634d8b9eed5686c8a632d4ae59795629f5519a273762b06dce33bbb8dd28b2f' || { echo 'Certificate mismatch'; exit 1; }
+          printf 'Synthetic signing verification only\n' > "$tmp/probe.txt"
+          jar --create --file "$tmp/probe.jar" -C "$tmp" probe.txt
+          jarsigner -keystore "$tmp/key.p12" -storetype PKCS12 -storepass:env SIGN_PASSWORD "$tmp/probe.jar" eden-ready-internal >/dev/null
+          unset SIGN_PASSWORD
+          jarsigner -verify "$tmp/probe.jar" | grep -F 'jar verified.' >/dev/null
+          echo 'Pinned certificate and private-key signing verified. No APK produced.'
