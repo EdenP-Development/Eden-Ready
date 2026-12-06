@@ -1,0 +1,15 @@
+# Local credentials, records, backups and build outputs
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+local.properties
+.gradle/
+**/build/
+node_modules/
+.idea/
+private/
+local-data/
+backups/
+*.edenready
