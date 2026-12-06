@@ -10,3 +10,6 @@ Read [research library](research/README.md) and [agenda](research/RESEARCH_INDEX
 
 ## Evergreen maintenance — owner direction
 Follow [evergreen content policy](docs/EVERGREEN_CONTENT_POLICY.md): research-heavy development, durable local tools, dated source references and user-confirmed applicability; no live regulatory service or fixed weekly/monthly update commitment. Promptly address material safety defects. No architecture or signing gate changes.
+
+## Personalized workspace and jurisdiction scope — owner direction
+Manual, editable workspace preferences and date-based schedules/views; complete free searchable knowledge library independent of workspace filters. Federal/selected state focus; note local variation and direct users to relevant local authorities, allow custom local references, no exhaustive county coverage or automatic applicability claims. See Design Bible and Evergreen Content Policy. No implementation yet.
