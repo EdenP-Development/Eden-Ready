@@ -19,3 +19,6 @@ Use Residence, Business, Property, Other as the four generalized setup options. 
 
 ## Competitive research checkpoint
 Initial RES-14 desk study: [competitive landscape](research/briefs/RES-14-2026-12-06-COMPETITIVE-LANDSCAPE.md). Household, mapping, safety and business planning competitors identified; no hands-on tests or unique-market claims. ER-02 and ER-SIGN-01 remain next technical priorities; org secrets unconfigured in recorded evidence.
+
+## Shared troubleshooting and lessons learned — portfolio operating practice
+Search the [hub lessons library](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/LESSONS_LEARNED.md) before material investigations. Record reusable issues, meaningful failed approaches, verified fixes and workarounds centrally as they occur or at normal milestones; link exact evidence, distinguish hypotheses from proven resolutions, sanitize public records and keep private data out of Git. If hub access is blocked, note pending synchronization here. Research and safety-content evidence stays in the existing source register and research library; do not turn unverified troubleshooting into safety guidance. No duplicate reporting or additional release gate.
