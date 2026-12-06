@@ -18,3 +18,5 @@ This is the internal development library, distinct from the free reviewed user-f
 Research runs alongside feature development; no requirement to complete all topics before coding a synthetic prototype. Recheck source currency before release and when material changes are identified. No automatic scheduled monitoring or external service required. Safety information remains free in all editions. Share generally reusable engineering lessons in the central hub at normal handoffs, not duplicate research libraries.
 
 Apply the [evergreen content policy](../docs/EVERGREEN_CONTENT_POLICY.md). Research depth does not imply continuous regulatory surveillance. Prefer durable principles and dated official references, track volatility and review triggers, and avoid publishing claims we cannot responsibly maintain.
+
+Research metadata should support topic, hazard, industry, jurisdiction, authority, source type, effective/review dates and applicability filters. Local variation is documented where material; exhaustive county research is out of scope. Investigate specific local rules only for justified examples, not blanket coverage.
