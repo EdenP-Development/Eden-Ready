@@ -19,3 +19,6 @@ Use Residence, Business, Property, Other as the four generalized setup options. 
 
 ## Competitive research checkpoint
 Initial RES-14 desk study: [competitive landscape](research/briefs/RES-14-2026-12-06-COMPETITIVE-LANDSCAPE.md). Household, mapping, safety and business planning competitors identified; no hands-on tests or unique-market claims. ER-02 and ER-SIGN-01 remain next technical priorities; org secrets unconfigured in recorded evidence.
+
+## ER-02 implementation checkpoint
+Experimental browser comparison fixture in spikes/map-studio: bounded versioned geometry, coordinate editing, marker/route rendering, undo, zoom, JSON export/import and browser print. Five model tests configured in secret-free Node 22 Actions workflow; results not yet verified. Native Compose comparison, touch/desktop interaction, print inspection and final platform decision remain pending. No production storage or certified route validation. Signing issue #2 remains mandatory; no secrets configured. Next inspect CI and fix failures, then compare native approach and finalize package identity.
