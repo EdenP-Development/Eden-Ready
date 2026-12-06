@@ -18,3 +18,6 @@ R0: owner-approved identity/visibility, platform spike decision, minimal starter
 
 ## Research standard
 Follow [research workflow](../research/README.md). Link evidence to design decisions, features and tests; separate internal research from free reviewed public content. Record source applicability, dates, rights, conflicts and review limitations. Safety-critical content requires review before publication; qualified review or exclusion where consequential uncertainty remains.
+
+## Sustainable maintenance
+The [evergreen content policy](EVERGREEN_CONTENT_POLICY.md) governs content tiers, user-confirmed regulatory applicability, editable schedules, offline reference status and risk-based review. No recurring release obligation by design; material safety/security corrections and actual legal/platform obligations remain.
