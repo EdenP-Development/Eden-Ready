@@ -15,3 +15,6 @@ Android internal signer distinct from disposable CI and production; selected-rep
 Inspect Eden Inventory for local records/forms, hub Word Search export and recoverable restore recipes, Sudoku rollback, Crossroads/Grid Hunt geometry concepts, native visual QA. These are candidates, not secure components or verified consumer integrations. Adapt and test; do not extract speculative shared SDK.
 ## First gates
 R0: owner-approved identity/visibility, platform spike decision, minimal starter and handoff, data/rights registers, CI build/test. R1: synthetic plan/map vertical slice, local save/reopen and printable export; offline and failure tests. R2: guided templates, knowledge library and map improvements. R3: custom inspections, recurrence, actions and document controls. R4: reviewed industry pilot (Kentucky childcare candidate), professional refinements and commercial readiness. No dates, prices, implementation or release claimed.
+
+## Research standard
+Follow [research workflow](../research/README.md). Link evidence to design decisions, features and tests; separate internal research from free reviewed public content. Record source applicability, dates, rights, conflicts and review limitations. Safety-critical content requires review before publication; qualified review or exclusion where consequential uncertainty remains.
