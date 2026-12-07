@@ -22,7 +22,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - uses: android-actions/setup-android@v3
+      - name: Locate installed Android command-line tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          manager=$(find "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          test -n "$manager" && test -x "$manager"
+          echo "$(dirname "$manager")" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          "$manager" --version
       - name: Generate isolated pinned starter
         run: |
           git clone --no-checkout https://github.com/EdenP-Development/Eden-Development-Standards.git "$RUNNER_TEMP/hub"
