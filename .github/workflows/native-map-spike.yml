@@ -1,9 +1,9 @@
 name: ER-02D native map comparison
 on:
   push:
-    paths: ['spikes/native-map/**', '.github/workflows/native-map-spike.yml']
+    paths: ['spikes/native-map/**', 'spikes/map-studio/**', '.github/workflows/native-map-spike.yml']
   pull_request:
-    paths: ['spikes/native-map/**', '.github/workflows/native-map-spike.yml']
+    paths: ['spikes/native-map/**', 'spikes/map-studio/**', '.github/workflows/native-map-spike.yml']
 permissions:
   contents: read
 jobs:
@@ -39,7 +39,7 @@ jobs:
           git -C "$RUNNER_TEMP/hub" checkout --detach 7325ef229eb002d0e883fd01aead3a758c24109b
           node "$RUNNER_TEMP/hub/starters/android/v0.1/init.mjs" "Eden Ready Spike" org.edenready.spike "$RUNNER_TEMP/native"
           target="$RUNNER_TEMP/native/app/src/main/kotlin/org/edenready/spike"
-          cp spikes/native-map/MapGeometry.kt spikes/native-map/MapCanvas.kt "$target/"
+          cp spikes/native-map/MapGeometry.kt spikes/native-map/MapCanvas.kt spikes/native-map/MapJson.kt "$target/"
           cat > "$target/MainActivity.kt" <<'EOF'
           package org.edenready.spike
           import android.os.Bundle
@@ -54,11 +54,20 @@ jobs:
           }
           EOF
           mkdir -p "$RUNNER_TEMP/native/app/src/test/kotlin/org/edenready/spike"
-          cp spikes/native-map/MapGeometryProbe.kt "$RUNNER_TEMP/native/app/src/test/kotlin/org/edenready/spike/"
+          cp spikes/native-map/MapGeometryProbe.kt spikes/native-map/MapJsonTest.kt "$RUNNER_TEMP/native/app/src/test/kotlin/org/edenready/spike/"
           cat > "$RUNNER_TEMP/native/app/src/test/kotlin/org/edenready/spike/GeometryTest.kt" <<'EOF'
           package org.edenready.spike
           import org.junit.Test
           class GeometryTest { @Test fun geometry() { main() } }
+          EOF
+          mkdir -p "$RUNNER_TEMP/native/app/src/test/resources"
+          cp spikes/map-studio/interchange.json "$RUNNER_TEMP/native/app/src/test/resources/"
+          cat >> "$RUNNER_TEMP/native/app/build.gradle.kts" <<'EOF'
+
+          dependencies { testImplementation("org.json:json:20240303") }
+          tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+              systemProperty("eden.interchange.output", rootProject.layout.projectDirectory.file("native-output.json").asFile.absolutePath)
+          }
           EOF
           # Disposable spike replaces demo activity; do not compile or execute demo-specific instrumentation.
       - name: Compile and verify geometry
@@ -66,4 +75,12 @@ jobs:
           command -v sdkmanager
           sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
           gradle -p "$RUNNER_TEMP/native" :core:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
-          python "$RUNNER_TEMP/native/scripts/verify_tests.py" "$RUNNER_TEMP/native/app/build/test-results/testDebugUnitTest" 1
+          python "$RUNNER_TEMP/native/scripts/verify_tests.py" "$RUNNER_TEMP/native/app/build/test-results/testDebugUnitTest" 2
+          node --test spikes/map-studio/*.test.mjs
+          node --input-type=module - "$RUNNER_TEMP/native/native-output.json" <<'EOF'
+          import {readFileSync} from "node:fs";
+          import assert from "node:assert/strict";
+          import {decode} from "./spikes/map-studio/model.mjs";
+          assert.deepEqual(decode(readFileSync(process.argv[2],"utf8")),decode(readFileSync("spikes/map-studio/interchange.json","utf8")));
+          console.log("Native output accepted by browser model");
+          EOF
