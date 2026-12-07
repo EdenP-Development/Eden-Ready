@@ -1,0 +1,58 @@
+name: ER-03 Android foundation
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android-foundation.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android-foundation.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Verify pinned starter source adoption
+        run: |
+          git clone --no-checkout https://github.com/EdenP-Development/Eden-Development-Standards.git "$RUNNER_TEMP/hub"
+          git -C "$RUNNER_TEMP/hub" checkout --detach 7325ef229eb002d0e883fd01aead3a758c24109b
+          node "$RUNNER_TEMP/hub/starters/android/v0.1/init.mjs" "Eden Ready" com.edenpractical.ready "$RUNNER_TEMP/generated"
+          python - "$RUNNER_TEMP/generated" <<'PY'
+          import pathlib, sys, json, hashlib
+          root=pathlib.Path(sys.argv[1])
+          manifest=json.loads((root/'eden-project.json').read_text())
+          checked=0
+          for entry in manifest['files']:
+              path=entry['path']
+              if path in ('README.md','PROJECT_HANDOFF.md'):
+                  continue
+              actual=pathlib.Path('android')/path
+              assert actual.is_file(), path
+              assert hashlib.sha256(actual.read_bytes()).hexdigest()==entry['sha256'], path
+              checked+=1
+          assert checked==24, checked
+          print('Pinned source files verified:',checked)
+          PY
+      - name: Locate SDK and build
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          manager=$(find "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          test -n "$manager" && test -x "$manager"
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+          "$manager" 'platforms;android-36' 'build-tools;35.0.0'
+          gradle -p android :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+          python android/scripts/verify_tests.py android/core/build/test-results/test 17
+          "$sdk/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='com.edenpractical.ready.debug'"
