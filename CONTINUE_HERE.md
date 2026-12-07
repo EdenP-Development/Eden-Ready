@@ -43,3 +43,6 @@ Run 47873622187/job 146819377986 passed SDK discovery, pinned starter generation
 
 ## ER-02E PASS / ER-02F architecture decision
 Integrated run 47875401354/job 146825607928 passed 2 app JUnit tests, 6 Node tests, native-to-browser output comparison, build and lint. ADR-001 selects Android-first native Kotlin/Compose with portable domain and versioned interchange; Windows feasibility, native interaction, print and strict parser hardening remain open. Proposed package org.edenpractical.ready pending registry reconciliation. ER-03 scaffold may proceed; no persistent distribution until signing recovery and upgrade gate passes.
+
+## ER-03 package reservation
+Use com.edenpractical.ready (debug com.edenpractical.ready.debug), consistent with Comms and Inventory. Full hub registry inspected, no matching identifier. Supersedes proposed org.edenpractical.ready; no installed persistent application exists. Existing signer unchanged. Reserve initial internal engineering identity only; production distribution decision remains separate.
