@@ -33,5 +33,5 @@ jobs:
           export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
           "$manager" 'platforms;android-36' 'build-tools;35.0.0'
           gradle -p android :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
-          python android/scripts/verify_tests.py android/core/build/test-results/test 22
+          python android/scripts/verify_tests.py android/core/build/test-results/test 27
           "$sdk/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='com.edenpractical.ready.debug'"
