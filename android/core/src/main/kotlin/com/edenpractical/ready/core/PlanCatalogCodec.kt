@@ -19,10 +19,12 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
                 .append(enc(p.title)).append('|').append(enc(p.hazard)).append('|').append(enc(p.notes))
             for(a in p.arrangements.sortedBy { it.tier.ordinal })
                 append("\nA|").append(a.tier.name).append('|').append(enc(a.instructions))
-            for(c in p.contacts)
+            for(c in p.contacts) {
                 append("\nC|").append(c.id).append('|').append(enc(c.name)).append('|')
                     .append(enc(c.role)).append('|').append(enc(c.phone)).append('|')
                     .append(enc(c.responsibility)).append('|').append(enc(c.backup)).append('|').append(enc(c.notes))
+                if(c.email.isNotEmpty()) append('|').append(enc(c.email))
+            }
             if(p.assembly!=PlanAssembly()) {
                 val a=p.assembly
                 append("\nG|").append(enc(a.primary)).append('|').append(enc(a.alternate))
@@ -61,8 +63,8 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
                     arrangements.add(PlanArrangement(ContingencyTier.valueOf(f[1]),dec(f[2])))
                 }
                 "C" -> {
-                    require(!selecting && header!=null && f.size==8 && contacts.size<100)
-                    contacts.add(PlanContact(f[1],dec(f[2]),dec(f[3]),dec(f[4]),dec(f[5]),dec(f[6]),dec(f[7])))
+                    require(!selecting && header!=null && f.size in 8..9 && contacts.size<100)
+                    contacts.add(PlanContact(f[1],dec(f[2]),dec(f[3]),dec(f[4]),dec(f[5]),dec(f[6]),dec(f[7]),if(f.size==9) dec(f[8]) else ""))
                 }
                 "G" -> {
                     require(!selecting && header!=null && f.size==5 && assembly==null)
