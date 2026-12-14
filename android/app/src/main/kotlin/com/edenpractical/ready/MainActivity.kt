@@ -15,6 +15,10 @@ import java.util.concurrent.Executors
 private object WorkspaceOwner {
     val worker=Executors.newSingleThreadExecutor()
     private var store: LocalStore<WorkspaceBook>?=null
+    private var planStore: LocalStore<PlanCatalog>?=null
+    fun plans(dir: File): LocalStore<PlanCatalog> = planStore ?: LocalStore(
+        AtomicRecordBackend(File(dir,"plans.record")),1,PlanCatalogCodec,{PlanCatalog()},{true},1048576
+    ).also {planStore=it}
     private var mapStore: LocalStore<MapCatalog>?=null
     fun maps(dir: File): LocalStore<MapCatalog> = mapStore ?: LocalStore(
         AtomicRecordBackend(File(dir,"maps.record")),1,MapCatalogCodec,{MapCatalog()},{true},1048576
@@ -26,6 +30,8 @@ private object WorkspaceOwner {
 class MainActivity : ComponentActivity() {
     private var book by mutableStateOf(WorkspaceBook())
     private var maps by mutableStateOf(MapCatalog())
+    private var plans by mutableStateOf(PlanCatalog())
+    private var planWritable by mutableStateOf(false)
     private var mapWritable by mutableStateOf(false)
     private var busy by mutableStateOf(true)
     private var writable by mutableStateOf(false)
@@ -43,13 +49,16 @@ class MainActivity : ComponentActivity() {
         WorkspaceOwner.worker.execute {
             val result=WorkspaceOwner.get(dir).read()
             val loadedMaps=WorkspaceOwner.maps(dir).read()
+            val loadedPlans=WorkspaceOwner.plans(dir).read()
             main.post { if(!isDestroyed){
                 writable=result.status in setOf(ReadStatus.EMPTY,ReadStatus.OK)
                 if(writable) book=result.value
                 mapWritable=loadedMaps.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) && loadedMaps.value.documents.all { d -> result.value.entries.any { it.id==d.workspaceId } }
                 if(mapWritable) maps=loadedMaps.value
+                planWritable=writable && loadedPlans.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) && loadedPlans.value.plans.all { p -> book.entries.any { it.id==p.workspaceId } }
+                if(planWritable) plans=loadedPlans.value
                 busy=false
-                status=if(writable && !mapWritable) "Map record unavailable. Original preserved; editing disabled." else if(writable) "Workspaces ready" else "Workspace record unavailable. Original preserved; editing disabled."
+                status=if(!writable) "Workspace record unavailable. Original preserved; editing disabled." else "Workspaces ready"
             } }
         }
     }
@@ -98,12 +107,41 @@ class MainActivity : ComponentActivity() {
             } }
         }
     }
+    private fun savePlans(next:PlanCatalog, confirmed:(Boolean)->Unit){
+        if(busy||!writable||!planWritable||!active){confirmed(false);return}
+        val expected=plans
+        busy=true;status="Saving plan"
+        val dir=filesDir
+        WorkspaceOwner.worker.execute {
+            val store=WorkspaceOwner.plans(dir)
+            val before=store.read()
+            val workspaces=WorkspaceOwner.get(dir).read()
+            val valid=before.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) &&
+                PlanCatalogCodec.same(expected,before.value) &&
+                workspaces.status==ReadStatus.OK &&
+                next.plans.all { d -> workspaces.value.entries.any { it.id==d.workspaceId } }
+            val result=if(valid) store.write(next) else WriteStatus.BLOCKED
+            val after=store.read()
+            val ok=result==WriteStatus.OK && after.status==ReadStatus.OK && PlanCatalogCodec.same(next,after.value)
+            main.post { if(!isDestroyed){
+                val readable=after.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) &&
+                    after.value.plans.all { d -> book.entries.any { it.id==d.workspaceId } }
+                if(readable) plans=after.value
+                planWritable=readable && (ok || result==WriteStatus.INVALID)
+                busy=false
+                status=if(ok) "Plan saved" else "Plan change not confirmed. Original record preserved where recoverable."
+                confirmed(ok)
+            } }
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);enableEdgeToEdge();load()
         setContent { MaterialTheme {
-            WorkspaceScreen(book,busy,writable&&active&&mapWritable,status,
+            WorkspaceScreen(book,busy,writable&&active,status,
                 onCreate={name,category->change {it.add(name,category)}},
-                onSelect={id->change {it.select(id)}},persistedMaps=maps,onSaveMaps={next,confirmed->saveMaps(next,confirmed)})
+                onSelect={id->change {it.select(id)}},persistedMaps=maps,onSaveMaps={next,confirmed->saveMaps(next,confirmed)},
+                mapAvailable=mapWritable,persistedPlans=plans,planAvailable=planWritable,
+                onSavePlans={next,confirmed->savePlans(next,confirmed)})
         } }
     }
 }
