@@ -15,7 +15,15 @@ private fun WorkspaceCategory.displayName() = name.lowercase().replaceFirstChar 
 
 @Composable
 fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, status: String,
-                    onCreate: (String, WorkspaceCategory) -> Unit, onSelect: (String) -> Unit) {
+                    onCreate: (String, WorkspaceCategory) -> Unit, onSelect: (String) -> Unit, persistedMaps: MapCatalog? = null,
+                    onSaveMaps: ((MapCatalog, (Boolean) -> Unit) -> Unit)? = null) {
+    var sessionMaps by remember { mutableStateOf(MapCatalog()) }
+    val maps = persistedMaps ?: sessionMaps
+    fun save(next: MapCatalog, confirmed: () -> Unit = {}) {
+        if (onSaveMaps == null) { sessionMaps=next; confirmed() }
+        else onSaveMaps(next) { ok -> if(ok) confirmed() }
+    }
+    val histories = remember { mutableStateMapOf<String, MapEditHistory>() }
     var page by rememberSaveable { mutableStateOf("Home") }
     var name by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(WorkspaceCategory.RESIDENCE.name) }
@@ -59,9 +67,68 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
             } else {
                 Text(page,style=MaterialTheme.typography.titleLarge)
                 Text(selected?.name ?: "Select a workspace from Home.")
-                Text("This module is planned and is not yet available.")
+                if(page=="Maps" && selected!=null) {
+                    WorkspaceMapCatalog(book, selected.id, maps, writable && !busy, persistedMaps != null) { save(it) }
+                    val drawing = maps.selected(selected.id)
+                    if (drawing != null) {
+                        val history = (histories[drawing.id] ?: MapEditHistory(drawing)).record(drawing)
+                        val editable = writable && !busy
+                        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(enabled=editable && history.canUndo,onClick={
+                                val next=history.undo()
+                                save(maps.replace(selected.id,next.current)) { histories[drawing.id]=next }
+                            }) {Text("Undo")}
+                            OutlinedButton(enabled=editable && history.canRedo,onClick={
+                                val next=history.redo()
+                                save(maps.replace(selected.id,next.current)) { histories[drawing.id]=next }
+                            }) {Text("Redo")}
+                        }
+                        MapStudioCanvas(drawing, persistent = persistedMaps != null, saving = busy, onChange = if (editable) { updated ->
+                            val latest = maps.selected(selected.id)
+                            if(latest != null && latest.id == updated.id && latest.workspaceId == updated.workspaceId) {
+                                val nextHistory=(histories[updated.id] ?: MapEditHistory(latest)).record(latest).record(updated)
+                                save(maps.replace(selected.id,updated)) { histories[updated.id]=nextHistory }
+                            }
+                        } else null)
+                    }
+                    else Text("Create a map to open the drawing canvas.")
+                }
+                else Text("This module is planned and is not yet available.")
                 OutlinedButton(onClick={page="Home"}) { Text("Return home") }
             }
         }
+    }
+}
+
+@Composable
+private fun WorkspaceMapCatalog(book: WorkspaceBook, workspaceId: String, catalog: MapCatalog,
+                                writable: Boolean, persistent: Boolean, onChange: (MapCatalog) -> Unit) {
+    var name by remember(workspaceId) { mutableStateOf("") }
+    var rename by remember(workspaceId, catalog.selected(workspaceId)?.id) { mutableStateOf("") }
+    val selected = catalog.selected(workspaceId)
+    fun valid(value: String) = value.isNotBlank() && value.trim().length <= 80 && value.none { it.isISOControl() }
+    Text("Workspace maps", style = MaterialTheme.typography.titleLarge)
+    Text(if(persistent) "Maps stored locally after confirmed saves." else "Temporary session maps — not saved when the app closes.")
+    val documents = catalog.forWorkspace(workspaceId)
+    if (documents.isEmpty()) Text("No maps in this workspace.")
+    documents.forEach { map ->
+        OutlinedButton(onClick = { onChange(catalog.select(workspaceId, map.id)) },
+            enabled = writable && selected?.id != map.id, modifier = Modifier.fillMaxWidth()) {
+            Text(map.name + if (selected?.id == map.id) " · Selected map" else "")
+        }
+    }
+    OutlinedTextField(value = name, onValueChange = { if (it.length <= 80) name = it },
+        label = { Text("New map name") }, singleLine = true, enabled = writable,
+        modifier = Modifier.fillMaxWidth())
+    Button(onClick = { onChange(catalog.create(book, workspaceId, name)); name = "" },
+        enabled = writable && valid(name) && documents.size < 20 && catalog.documents.size < 200) {
+        Text("Create map")
+    }
+    if (selected != null) {
+        OutlinedTextField(value = rename, onValueChange = { if (it.length <= 80) rename = it },
+            label = { Text("Rename selected map") }, singleLine = true, enabled = writable,
+            modifier = Modifier.fillMaxWidth())
+        OutlinedButton(onClick = { onChange(catalog.rename(workspaceId, selected.id, rename)); rename = "" },
+            enabled = writable && valid(rename)) { Text("Rename map") }
     }
 }
