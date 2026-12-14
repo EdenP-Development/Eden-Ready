@@ -31,6 +31,8 @@ def map_record():
     return adb("exec-out","run-as",PACKAGE,"cat","files/maps.record")
 def plan_record():
     return adb("exec-out","run-as",PACKAGE,"cat","files/plans.record")
+def location_record():
+    return adb("exec-out","run-as",PACKAGE,"cat","files/locations.record")
 def launch():
     shell("am","start","-W","-n",ACTIVITY)
 def record():
@@ -145,6 +147,48 @@ try:
     assert plan_record()==saved_plan
     assert map_record()==saved
     assert record()==expected
+    # Create a geographic location using only the production editor.
+    for suffix in ("",".bak",".new"):
+        result=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e","files/locations.record"+suffix],capture_output=True,timeout=30)
+        if result.returncode!=1 or result.stderr.strip(): raise RuntimeError("Existing location record; refusing fixture")
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Maps")
+    tap_node("Saved locations")
+    for field,value in (("Location name","RestartLocation"),("Street address","SyntheticAddress"),
+                        ("Latitude","12.5"),("Longitude","-45.25"),("Location notes","SyntheticNotes")):
+        tap_node(field,scroll=True)
+        shell("input","text",value)
+        shell("input","keyevent","4")
+    tap_node("Create location",scroll=True)
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        try:
+            if location_record().startswith(b"eden-local\n1\nlocations-v1\n"): break
+        except subprocess.CalledProcessError: pass
+        time.sleep(.25)
+    saved_location=location_record()
+    assert saved_location.startswith(b"eden-local\n1\nlocations-v1\n")
+    fields=saved_location.decode().splitlines()[3].split("|")
+    assert len(fields)==9 and fields[0]=="L" and fields[2]==wid
+    for index,value in ((3,b"RestartLocation"),(5,b"SyntheticAddress"),(8,b"SyntheticNotes")):
+        assert fields[index]==base64.urlsafe_b64encode(value).decode().rstrip("=")
+    assert fields[6:8]==["12.5","-45.25"]
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Maps")
+    # Geographic view defaults to Map Studio on a new process.
+    tap_node("Saved locations")
+    node("RestartLocation",scroll=True)
+    node("SyntheticAddress",scroll=True)
+    node("12.5, -45.25",scroll=True)
+    assert location_record()==saved_location
+    assert plan_record()==saved_plan
+    assert map_record()==saved
+    assert record()==expected
+    print("LOCATION_COLD_RESTART PASS: UI-created address and coordinates reopened after real process stop; all four records retained exactly",flush=True)
     print("PLAN_COLD_RESTART PASS: UI-created and edited plan reopened after real process stop; exact plan, map and workspace bytes retained",flush=True)
     print("MAP_COLD_RESTART PASS: UI-created map with exit geometry reopened after real process stop; exact bytes retained",flush=True)
     print("COLD_RESTART PASS: seeded synthetic workspace reopened after real process stop; exact bytes retained",flush=True)
