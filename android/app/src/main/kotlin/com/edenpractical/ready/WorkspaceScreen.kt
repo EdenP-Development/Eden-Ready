@@ -62,7 +62,9 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                 Text(selected?.name ?: "Select a workspace from Home.")
                 if(page=="Maps" && selected!=null) {
                     WorkspaceMapCatalog(book, selected.id, maps, writable && !busy) { maps = it }
-                    MapStudioPreview(selected.id)
+                    val drawing = maps.selected(selected.id)
+                    if (drawing != null) MapStudioCanvas(drawing)
+                    else Text("Create a map to open the drawing canvas.")
                 }
                 else Text("This module is planned and is not yet available.")
                 OutlinedButton(onClick={page="Home"}) { Text("Return home") }
