@@ -39,7 +39,7 @@ fun MapStudioPreview(workspaceId:String){
 }
 
 @Composable
-fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Boolean = false, onChange: ((MapDocument) -> Unit)? = null){
+fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Boolean = false, saving: Boolean = false, onChange: ((MapDocument) -> Unit)? = null){
     var selecting by remember(doc.id,doc.workspaceId) { mutableStateOf(false) }
     var selectedId by remember(doc.id,doc.workspaceId) { mutableStateOf<String?>(null) }
     val selectedElement=doc.elements.firstOrNull { it.id==selectedId }
@@ -57,8 +57,8 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
     val toolName = when(tool) { MapKind.DOOR -> "door"; MapKind.EXIT -> "exit"; MapKind.RALLY -> "assembly point"; MapKind.EQUIPMENT -> "equipment"; MapKind.PRIMARY_ROUTE -> "primary route"; MapKind.ALTERNATE_ROUTE -> "alternate route"; else -> "wall" }
     val markerTool = tool in setOf(MapKind.EXIT, MapKind.RALLY, MapKind.EQUIPMENT)
     val routeTool = tool == MapKind.PRIMARY_ROUTE || tool == MapKind.ALTERNATE_ROUTE
-    LaunchedEffect(drawingActive) { if (!drawingActive) { start = null; waypoints = emptyList(); tool = null } }
-    LaunchedEffect(onChange==null) { if(onChange==null) { selecting=false; selectedId=null } }
+    LaunchedEffect(drawingActive,saving) { if (!drawingActive && !saving) { start = null; waypoints = emptyList(); tool = null } }
+    LaunchedEffect(onChange==null,saving) { if(onChange==null && !saving) { selecting=false; selectedId=null } }
     Text(if (synthetic) "Map Studio — synthetic preview" else "Drawing: ${doc.name}",style=MaterialTheme.typography.titleLarge)
     Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else if(persistent) "Local drawing. Abstract units, not a validated evacuation plan." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
     if (doc.elements.isEmpty()) Text("Blank map")
@@ -168,8 +168,8 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
     Canvas(Modifier.fillMaxWidth().height(320.dp)
         .testTag("map-preview-canvas")
         .semantics{stateDescription="Zoom ${view.scale}; offset ${view.x}, ${view.y}"; contentDescription=if (synthetic) "Synthetic map with walls, door, exit, two routes, assembly point and equipment." else "Map ${doc.name}, ${doc.elements.size} elements."}
-        .pointerInput(doc.workspaceId, doc.id, drawingActive, tool, snap, selecting){
-            if(selecting) detectTapGestures { tap ->
+        .pointerInput(doc.workspaceId, doc.id, drawingActive, tool, snap, selecting, saving){
+            if(saving) { detectTapGestures { } } else if(selecting) detectTapGestures { tap ->
                 val point=WallPlacement.point(view,tap.x.toDouble()/density,tap.y.toDouble()/density,false)
                 selectedId=point?.let { MapHitTest.nearest(currentDoc,it,16.0/view.scale)?.id }
             } else if(drawingActive) detectTapGestures { tap ->
