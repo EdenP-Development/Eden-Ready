@@ -42,6 +42,16 @@ class MapDocument(val id:String,val workspaceId:String,val name:String,elements:
         require(elements.any { it.id==elementId })
         return withElements(elements.map { if(it.id==elementId) it.translated(dx,dy) else it })
     }
+    fun relabel(elementId:String,label:String):MapDocument {
+        require(elements.any { it.id==elementId })
+        return withElements(elements.map { if(it.id==elementId) MapElement(it.id,it.kind,it.points,label.trim()) else it })
+    }
+    fun movePoint(elementId:String,index:Int,dx:Double,dy:Double):MapDocument {
+        val element=elements.first { it.id==elementId }
+        require(index in element.points.indices && dx.isFinite() && dy.isFinite())
+        val points=element.points.mapIndexed { i,p -> if(i==index) MapPoint(p.x+dx,p.y+dy) else p }
+        return withElements(elements.map { if(it.id==elementId) MapElement(it.id,it.kind,points,it.label) else it })
+    }
     fun remove(elementId:String):MapDocument {
         require(elements.any { it.id==elementId })
         return withElements(elements.filterNot { it.id==elementId })
