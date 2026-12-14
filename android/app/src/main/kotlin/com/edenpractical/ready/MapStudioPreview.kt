@@ -42,6 +42,7 @@ fun MapStudioPreview(workspaceId:String){
 fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Boolean = false, saving: Boolean = false, onChange: ((MapDocument) -> Unit)? = null){
     var selecting by remember(doc.id,doc.workspaceId) { mutableStateOf(false) }
     var selectedId by remember(doc.id,doc.workspaceId) { mutableStateOf<String?>(null) }
+    var activePoint by remember(doc.id,doc.workspaceId,selectedId) { mutableStateOf(0) }
     val selectedElement=doc.elements.firstOrNull { it.id==selectedId }
     var view by remember(doc.workspaceId, doc.id){mutableStateOf(MapViewport())}
     var tool by remember(doc.id, doc.workspaceId) { mutableStateOf<MapKind?>(null) }
@@ -85,7 +86,7 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
             if(selectedElement!=null) {
                 val element=selectedElement
                 var editLabel by remember(element.id,element.label) { mutableStateOf(element.label) }
-                var pointIndex by remember(element.id) { mutableStateOf(0) }
+                val pointIndex = activePoint.coerceIn(0,element.points.lastIndex)
                 fun adjust(dx:Double,dy:Double) {
                     val next=runCatching { currentDoc.movePoint(element.id,pointIndex,dx,dy) }.getOrNull()
                     if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Point adjustment rejected"
@@ -93,18 +94,18 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
                 OutlinedTextField(value=editLabel,onValueChange={if(it.length<=100 && it.none { ch->ch.isISOControl() }) editLabel=it},label={Text("Element label")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 OutlinedButton(enabled=editLabel.trim()!=element.label,onClick={currentChange?.invoke(currentDoc.relabel(element.id,editLabel))}) {Text("Apply label")}
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,-10.0,0.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move left")}
-                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,10.0,0.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move right")}
+                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,-10.0,0.0)}.getOrNull(); if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Element movement rejected" }){Text("Move left")}
+                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,10.0,0.0)}.getOrNull(); if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Element movement rejected" }){Text("Move right")}
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,-10.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move up")}
-                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,10.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move down")}
+                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,-10.0)}.getOrNull(); if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Element movement rejected" }){Text("Move up")}
+                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,10.0)}.getOrNull(); if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Element movement rejected" }){Text("Move down")}
                 }
                 if(element.points.size>1) {
                     Text("Geometry point ${pointIndex+1} of ${element.points.size}")
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(enabled=pointIndex>0,onClick={pointIndex--}){Text("Previous point")}
-                        OutlinedButton(enabled=pointIndex<element.points.lastIndex,onClick={pointIndex++}){Text("Next point")}
+                        OutlinedButton(enabled=pointIndex>0,onClick={activePoint=pointIndex-1}){Text("Previous point")}
+                        OutlinedButton(enabled=pointIndex<element.points.lastIndex,onClick={activePoint=pointIndex+1}){Text("Next point")}
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         OutlinedButton(onClick={adjust(-10.0,0.0)}){Text("Point left")}
@@ -248,7 +249,10 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
             if(selecting) selectedElement?.let { e ->
                 val highlight=Color(0xFF245D91)
                 e.points.zipWithNext().forEach { (a,b)->drawLine(highlight,pos(a),pos(b),strokeWidth=6f*density,alpha=0.45f) }
-                e.points.forEach { drawCircle(highlight,5f*density,pos(it)) }
+                e.points.forEachIndexed { index,p ->
+                    drawCircle(highlight,(if(index==activePoint) 8f else 5f)*density,pos(p))
+                    if(index==activePoint) drawCircle(Color.White,3f*density,pos(p))
+                }
             }
             if (drawingActive && routeTool) {
                 val color=if(tool==MapKind.PRIMARY_ROUTE) Color(0xFF176A42) else Color(0xFF946100)
