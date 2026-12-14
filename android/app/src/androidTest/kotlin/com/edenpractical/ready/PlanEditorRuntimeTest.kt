@@ -67,4 +67,53 @@ class PlanEditorRuntimeTest {
         compose.onNodeWithText("Home").performClick()
         compose.onNodeWithText("Workspace name").assertIsEnabled()
     }
+
+    @Test fun paceArrangementsSaveIndependentlyAndRetainFailedDraft() {
+        val book=WorkspaceBook().add("Synthetic residence",WorkspaceCategory.RESIDENCE)
+        val w=book.selectedId!!
+        var stored=PlanCatalog().create(book,w,"Synthetic PACE")
+        var fail=false
+        compose.setContent {
+            var catalog by remember {mutableStateOf(stored)}
+            MaterialTheme {
+                WorkspaceScreen(book,false,true,"Synthetic test",{_,_->},{},
+                    persistedPlans=catalog,onSavePlans={next,confirmed->
+                        if(fail) confirmed(false)
+                        else {
+                            stored=PlanCatalogCodec.decode(PlanCatalogCodec.encode(next))
+                            catalog=stored
+                            confirmed(true)
+                        }
+                    })
+            }
+        }
+        fun press(s:String)=compose.onNodeWithText(s).performScrollTo().performClick()
+        fun enter(s:String,v:String)=compose.onNodeWithText(s).performScrollTo().performTextReplacement(v)
+        compose.onNodeWithText("Plans").performClick()
+        val tiers=listOf("Primary","Alternate","Contingency","Emergency")
+        for(label in tiers) {
+            enter("$label arrangement","Synthetic $label")
+            press("Save ${label.lowercase()} arrangement")
+        }
+        compose.runOnIdle {
+            assertEquals(4,stored.selected(w)!!.arrangements.size)
+            fail=true
+        }
+        enter("Primary arrangement","Revised primary")
+        press("Save primary arrangement")
+        compose.runOnIdle {
+            assertEquals("Synthetic Primary",stored.selected(w)!!.arrangements.first().instructions)
+            fail=false
+        }
+        press("Save primary arrangement")
+        compose.runOnIdle {
+            val arrangements=stored.selected(w)!!.arrangements
+            assertEquals(listOf("Revised primary","Synthetic Alternate","Synthetic Contingency","Synthetic Emergency"),
+                arrangements.map {it.instructions})
+        }
+        compose.onNodeWithText("Home").performClick()
+        compose.onNodeWithText("Plans").performClick()
+        compose.onNodeWithText("Revised primary").performScrollTo().assertExists()
+        compose.onNodeWithText("Synthetic Emergency").performScrollTo().assertExists()
+    }
 }
