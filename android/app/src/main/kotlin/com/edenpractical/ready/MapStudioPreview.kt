@@ -45,10 +45,13 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
     var snap by remember(doc.id, doc.workspaceId) { mutableStateOf(true) }
     var start by remember(doc.id, doc.workspaceId) { mutableStateOf<MapPoint?>(null) }
     var notice by remember(doc.id, doc.workspaceId) { mutableStateOf("") }
+    var markerLabel by remember(doc.id, doc.workspaceId, tool) { mutableStateOf("") }
+    val currentLabel by rememberUpdatedState(markerLabel)
     val currentDoc by rememberUpdatedState(doc)
     val currentChange by rememberUpdatedState(onChange)
     val drawingActive = tool != null && onChange != null && !synthetic
-    val toolName = when(tool) { MapKind.DOOR -> "door"; MapKind.EXIT -> "exit"; else -> "wall" }
+    val toolName = when(tool) { MapKind.DOOR -> "door"; MapKind.EXIT -> "exit"; MapKind.RALLY -> "assembly point"; MapKind.EQUIPMENT -> "equipment"; else -> "wall" }
+    val markerTool = tool in setOf(MapKind.EXIT, MapKind.RALLY, MapKind.EQUIPMENT)
     LaunchedEffect(drawingActive) { if (!drawingActive) { start = null; tool = null } }
     Text(if (synthetic) "Map Studio — synthetic preview" else "Drawing: ${doc.name}",style=MaterialTheme.typography.titleLarge)
     Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
@@ -62,13 +65,29 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
             FilterChip(selected=tool==MapKind.DOOR,onClick={tool=MapKind.DOOR;start=null;notice=""},label={Text("Draw door")})
             FilterChip(selected=tool==MapKind.EXIT,onClick={tool=MapKind.EXIT;start=null;notice=""},label={Text("Place exit")})
         }
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            FilterChip(selected=tool==MapKind.RALLY,onClick={tool=MapKind.RALLY;start=null;notice=""},label={Text("Assembly point")})
+            FilterChip(selected=tool==MapKind.EQUIPMENT,onClick={tool=MapKind.EQUIPMENT;start=null;notice=""},label={Text("Equipment")})
+        }
         if (drawingActive) {
             Row {
                 Checkbox(checked=snap,onCheckedChange={snap=it;start=null;notice=""})
                 Text("Snap to grid",modifier=Modifier.padding(top=12.dp))
             }
-            Text(if(tool==MapKind.EXIT) "Tap to place an exit marker." else if(start==null) "Tap the first $toolName endpoint." else "Tap the second $toolName endpoint.")
-            if(tool!=MapKind.WALL) Text("Drawing symbols only; openings and exit usability are not verified.")
+            Text(if(markerTool) "Tap to place a $toolName marker." else if(start==null) "Tap the first $toolName endpoint." else "Tap the second $toolName endpoint.")
+            if (tool == MapKind.DOOR || tool == MapKind.EXIT) Text("Drawing symbols only; openings and exit usability are not verified.")
+            if (tool == MapKind.RALLY || tool == MapKind.EQUIPMENT) {
+                OutlinedTextField(value=markerLabel,onValueChange={ if(it.length<=100 && it.none { ch -> ch.isISOControl() }) markerLabel=it },label={Text("Marker label (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                if(tool==MapKind.EQUIPMENT) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick={markerLabel="Fire extinguisher"}){Text("Extinguisher")}
+                        TextButton(onClick={markerLabel="First aid"}){Text("First aid")}
+                        TextButton(onClick={markerLabel="AED"}){Text("AED")}
+                    }
+                    TextButton(onClick={markerLabel="Alarm"}){Text("Alarm")}
+                }
+                Text("User-placed markers; locations and suitability are not verified.")
+            }
             OutlinedButton(onClick={start=null;notice="Placement cancelled"},enabled=start!=null){Text("Cancel $toolName")}
             if(notice.isNotEmpty()) Text(notice)
         }
@@ -97,10 +116,12 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
                     val first = start
                     when {
                         point == null -> notice = "Point outside drawing bounds"
-                        tool == MapKind.EXIT -> {
-                            val next = WallPlacement.place(currentDoc, MapKind.EXIT, listOf(point))
-                            if(next == null) notice = "Cannot add exit marker"
-                            else { change(next); notice = "Exit added" }
+                        markerTool -> {
+                            val kind = tool ?: MapKind.EXIT
+                            val label = if(kind == MapKind.EXIT) "" else currentLabel
+                            val next = WallPlacement.place(currentDoc, kind, listOf(point), label=label)
+                            if(next == null) notice = "Cannot add marker"
+                            else { change(next); notice = if(kind==MapKind.EXIT) "Exit added" else "Marker added" }
                         }
                         first == null -> { start = point; notice = "" }
                         else -> {
@@ -151,6 +172,9 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
             }
             if (drawingActive) start?.let { drawCircle(Color(0xFF176A42),6f*density,pos(it)) }
         }
+    }
+    if (!synthetic) doc.elements.filter { it.kind == MapKind.RALLY || it.kind == MapKind.EQUIPMENT }.forEach { marker ->
+        Text((if(marker.kind == MapKind.RALLY) "Assembly point" else "Equipment") + if(marker.label.isBlank()) "" else ": " + marker.label)
     }
     Text("Legend: solid wall • brown door • long-dash primary • short-dash alternate • square exit • circle assembly • cross equipment")
 }
