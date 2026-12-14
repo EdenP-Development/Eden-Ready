@@ -41,29 +41,35 @@ fun MapStudioPreview(workspaceId:String){
 @Composable
 fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((MapDocument) -> Unit)? = null){
     var view by remember(doc.workspaceId, doc.id){mutableStateOf(MapViewport())}
-    var drawing by remember(doc.id, doc.workspaceId) { mutableStateOf(false) }
+    var tool by remember(doc.id, doc.workspaceId) { mutableStateOf<MapKind?>(null) }
     var snap by remember(doc.id, doc.workspaceId) { mutableStateOf(true) }
     var start by remember(doc.id, doc.workspaceId) { mutableStateOf<MapPoint?>(null) }
     var notice by remember(doc.id, doc.workspaceId) { mutableStateOf("") }
     val currentDoc by rememberUpdatedState(doc)
     val currentChange by rememberUpdatedState(onChange)
-    val drawingActive = drawing && onChange != null && !synthetic
-    LaunchedEffect(drawingActive) { if (!drawingActive) { start = null; drawing = false } }
+    val drawingActive = tool != null && onChange != null && !synthetic
+    val toolName = when(tool) { MapKind.DOOR -> "door"; MapKind.EXIT -> "exit"; else -> "wall" }
+    LaunchedEffect(drawingActive) { if (!drawingActive) { start = null; tool = null } }
     Text(if (synthetic) "Map Studio — synthetic preview" else "Drawing: ${doc.name}",style=MaterialTheme.typography.titleLarge)
     Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
     if (doc.elements.isEmpty()) Text("Blank map")
     if (!synthetic && onChange != null) {
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            FilterChip(selected=!drawingActive,onClick={drawing=false;start=null;notice=""},label={Text("Navigate")})
-            FilterChip(selected=drawingActive,onClick={drawing=true;notice=""},label={Text("Draw wall")})
+            FilterChip(selected=!drawingActive,onClick={tool=null;start=null;notice=""},label={Text("Navigate")})
+            FilterChip(selected=tool==MapKind.WALL,onClick={tool=MapKind.WALL;start=null;notice=""},label={Text("Draw wall")})
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            FilterChip(selected=tool==MapKind.DOOR,onClick={tool=MapKind.DOOR;start=null;notice=""},label={Text("Draw door")})
+            FilterChip(selected=tool==MapKind.EXIT,onClick={tool=MapKind.EXIT;start=null;notice=""},label={Text("Place exit")})
         }
         if (drawingActive) {
             Row {
                 Checkbox(checked=snap,onCheckedChange={snap=it;start=null;notice=""})
                 Text("Snap to grid",modifier=Modifier.padding(top=12.dp))
             }
-            Text(if(start==null) "Tap the first wall endpoint." else "Tap the second wall endpoint.")
-            OutlinedButton(onClick={start=null;notice="Placement cancelled"},enabled=start!=null){Text("Cancel wall")}
+            Text(if(tool==MapKind.EXIT) "Tap to place an exit marker." else if(start==null) "Tap the first $toolName endpoint." else "Tap the second $toolName endpoint.")
+            if(tool!=MapKind.WALL) Text("Drawing symbols only; openings and exit usability are not verified.")
+            OutlinedButton(onClick={start=null;notice="Placement cancelled"},enabled=start!=null){Text("Cancel $toolName")}
             if(notice.isNotEmpty()) Text(notice)
         }
     }
@@ -83,7 +89,7 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
     Canvas(Modifier.fillMaxWidth().height(320.dp)
         .testTag("map-preview-canvas")
         .semantics{stateDescription="Zoom ${view.scale}; offset ${view.x}, ${view.y}"; contentDescription=if (synthetic) "Synthetic map with walls, door, exit, two routes, assembly point and equipment." else "Map ${doc.name}, ${doc.elements.size} elements."}
-        .pointerInput(doc.workspaceId, doc.id, drawingActive, snap){
+        .pointerInput(doc.workspaceId, doc.id, drawingActive, tool, snap){
             if(drawingActive) detectTapGestures { tap ->
                 val change = currentChange
                 if (change != null) {
@@ -91,11 +97,17 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
                     val first = start
                     when {
                         point == null -> notice = "Point outside drawing bounds"
+                        tool == MapKind.EXIT -> {
+                            val next = WallPlacement.place(currentDoc, MapKind.EXIT, listOf(point))
+                            if(next == null) notice = "Cannot add exit marker"
+                            else { change(next); notice = "Exit added" }
+                        }
                         first == null -> { start = point; notice = "" }
                         else -> {
-                            val next = WallPlacement.complete(currentDoc, first, point)
+                            val kind = tool ?: MapKind.WALL
+                            val next = WallPlacement.place(currentDoc, kind, listOf(first, point))
                             if(next == null) notice = "Choose a different valid endpoint"
-                            else { change(next); start = null; notice = "Wall added" }
+                            else { change(next); start = null; notice = if(kind==MapKind.DOOR) "Door added" else "Wall added" }
                         }
                     }
                 }
