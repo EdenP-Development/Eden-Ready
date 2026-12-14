@@ -43,5 +43,31 @@ fun WorkspacePlanEditor(book:WorkspaceBook, workspaceId:String,catalog:PlanCatal
         Button(onClick={candidate?.let {onChange(catalog.replace(workspaceId,it)) {}}},
             enabled=writable && candidate!=null && validTitle(title) &&
                 (title.trim()!=selected.title || hazard.trim()!=selected.hazard || notes!=selected.notes)) {Text("Save plan details")}
+        HorizontalDivider()
+        Text("Fallback arrangements (PACE)",style=MaterialTheme.typography.titleMedium)
+        Text("Optional: describe alternatives that fit your situation. Blank arrangements are allowed; review each before relying on it.")
+        ContingencyTier.entries.forEach { tier ->
+            val existing=selected.arrangements.firstOrNull {it.tier==tier}?.instructions.orEmpty()
+            var draft by remember(selected.id,tier,existing){mutableStateOf(existing)}
+            val label=when(tier) {
+                ContingencyTier.PRIMARY -> "Primary"
+                ContingencyTier.ALTERNATE -> "Alternate"
+                ContingencyTier.CONTINGENCY -> "Contingency"
+                ContingencyTier.EMERGENCY -> "Emergency"
+            }
+            val explanation=when(tier) {
+                ContingencyTier.PRIMARY -> "Your preferred arrangement."
+                ContingencyTier.ALTERNATE -> "An alternative if the primary arrangement is unavailable."
+                ContingencyTier.CONTINGENCY -> "A further fallback if earlier arrangements cannot be used."
+                ContingencyTier.EMERGENCY -> "A last-resort arrangement appropriate to the situation."
+            }
+            Text(label,style=MaterialTheme.typography.titleSmall)
+            Text(explanation,style=MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value=draft,onValueChange={if(it.length<=4000)draft=it},
+                label={Text("$label arrangement")},enabled=writable,minLines=2,modifier=Modifier.fillMaxWidth())
+            val next=remember(selected,tier,draft){runCatching {selected.arrange(tier,draft)}.getOrNull()}
+            OutlinedButton(onClick={next?.let {onChange(catalog.replace(workspaceId,it)) {}}},
+                enabled=writable && next!=null && draft!=existing){Text("Save ${label.lowercase()} arrangement")}
+        }
     }
 }
