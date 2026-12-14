@@ -13,12 +13,13 @@ data class PlanArrangement(val tier:ContingencyTier,val instructions:String="") 
 }
 /** Manually entered local contact; no device contact permission required. */
 data class PlanContact(val id:String,val name:String,val role:String="",val phone:String="",
-                       val responsibility:String="",val backup:String="",val notes:String="") {
+                       val responsibility:String="",val backup:String="",val notes:String="",val email:String="") {
     init {
         require(planId(id))
         require(name.isNotBlank() && name==name.trim() && name.length<=100 && name.none {it.isISOControl()})
         require(listOf(role,phone,backup).all {it.length<=160 && it.none {ch->ch.isISOControl()}})
         require(planText(responsibility,2000) && planText(notes,2000))
+        require(email.length<=254 && email.none {it.isISOControl()})
     }
 }
 /** User-authored meeting locations and accountability procedure. */
