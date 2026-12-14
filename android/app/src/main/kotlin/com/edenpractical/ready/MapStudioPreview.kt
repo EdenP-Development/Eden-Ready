@@ -38,6 +38,7 @@ fun MapStudioPreview(workspaceId:String){
     MapStudioCanvas(doc, synthetic = true)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Boolean = false, saving: Boolean = false, onChange: ((MapDocument) -> Unit)? = null){
     var selecting by remember(doc.id,doc.workspaceId) { mutableStateOf(false) }
@@ -64,19 +65,19 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
     Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else if(persistent) "Local drawing. Abstract units, not a validated evacuation plan." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
     if (doc.elements.isEmpty()) Text("Blank map")
     if (!synthetic && onChange != null) {
-        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             FilterChip(selected=!drawingActive && !selecting,onClick={selecting=false;selectedId=null;tool=null;start=null;waypoints=emptyList();notice=""},label={Text("Navigate")})
             FilterChip(selected=tool==MapKind.WALL,onClick={selecting=false;selectedId=null;tool=MapKind.WALL;start=null;waypoints=emptyList();notice=""},label={Text("Draw wall")})
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             FilterChip(selected=tool==MapKind.DOOR,onClick={selecting=false;selectedId=null;tool=MapKind.DOOR;start=null;waypoints=emptyList();notice=""},label={Text("Draw door")})
             FilterChip(selected=tool==MapKind.EXIT,onClick={selecting=false;selectedId=null;tool=MapKind.EXIT;start=null;waypoints=emptyList();notice=""},label={Text("Place exit")})
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             FilterChip(selected=tool==MapKind.RALLY,onClick={selecting=false;selectedId=null;tool=MapKind.RALLY;start=null;waypoints=emptyList();notice=""},label={Text("Assembly point")})
             FilterChip(selected=tool==MapKind.EQUIPMENT,onClick={selecting=false;selectedId=null;tool=MapKind.EQUIPMENT;start=null;waypoints=emptyList();notice=""},label={Text("Equipment")})
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             FilterChip(selected=tool==MapKind.PRIMARY_ROUTE,onClick={selecting=false;selectedId=null;tool=MapKind.PRIMARY_ROUTE;start=null;waypoints=emptyList();notice=""},label={Text("Primary route")})
             FilterChip(selected=tool==MapKind.ALTERNATE_ROUTE,onClick={selecting=false;selectedId=null;tool=MapKind.ALTERNATE_ROUTE;start=null;waypoints=emptyList();notice=""},label={Text("Alternate route")})
         }
@@ -93,25 +94,25 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
                 }
                 OutlinedTextField(value=editLabel,onValueChange={if(it.length<=100 && it.none { ch->ch.isISOControl() }) editLabel=it},label={Text("Element label")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 OutlinedButton(enabled=editLabel.trim()!=element.label,onClick={currentChange?.invoke(currentDoc.relabel(element.id,editLabel))}) {Text("Apply label")}
-                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,-10.0,0.0)}.getOrNull(); if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Element movement rejected" }){Text("Move left")}
                     OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,10.0,0.0)}.getOrNull(); if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Element movement rejected" }){Text("Move right")}
                 }
-                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,-10.0)}.getOrNull(); if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Element movement rejected" }){Text("Move up")}
                     OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,10.0)}.getOrNull(); if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Element movement rejected" }){Text("Move down")}
                 }
                 if(element.points.size>1) {
                     Text("Geometry point ${pointIndex+1} of ${element.points.size}")
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         OutlinedButton(enabled=pointIndex>0,onClick={activePoint=pointIndex-1}){Text("Previous point")}
                         OutlinedButton(enabled=pointIndex<element.points.lastIndex,onClick={activePoint=pointIndex+1}){Text("Next point")}
                     }
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         OutlinedButton(onClick={adjust(-10.0,0.0)}){Text("Point left")}
                         OutlinedButton(onClick={adjust(10.0,0.0)}){Text("Point right")}
                     }
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         OutlinedButton(onClick={adjust(0.0,-10.0)}){Text("Point up")}
                         OutlinedButton(onClick={adjust(0.0,10.0)}){Text("Point down")}
                     }
@@ -130,7 +131,7 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
             if (tool == MapKind.RALLY || tool == MapKind.EQUIPMENT) {
                 OutlinedTextField(value=markerLabel,onValueChange={ if(it.length<=100 && it.none { ch -> ch.isISOControl() }) markerLabel=it },label={Text("Marker label (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(tool==MapKind.EQUIPMENT) {
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick={markerLabel="Fire extinguisher"}){Text("Extinguisher")}
                         TextButton(onClick={markerLabel="First aid"}){Text("First aid")}
                         TextButton(onClick={markerLabel="AED"}){Text("AED")}
@@ -141,7 +142,7 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
             }
             if (routeTool) {
                 Text("User-authored route; verify actual passage and safety independently.")
-                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     Button(enabled=waypoints.size>=2,onClick={
                         val next=RoutePlacement.complete(currentDoc,tool ?: MapKind.PRIMARY_ROUTE,waypoints)
                         if(next==null) notice="Cannot add route" else { currentChange?.invoke(next);waypoints=emptyList();notice="Route added" }
@@ -153,16 +154,16 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Bo
             if(notice.isNotEmpty()) Text(notice)
         }
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         OutlinedButton(onClick={view=view.transform(0.0,0.0,0.0,0.0,1.25)}){Text("Zoom in")}
         OutlinedButton(onClick={view=view.transform(0.0,0.0,0.0,0.0,0.8)}){Text("Zoom out")}
     }
     OutlinedButton(onClick={view=MapViewport()}){Text("Reset view")}
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         OutlinedButton(onClick={view=view.transform(0.0,0.0,-40.0,0.0,1.0)}){Text("Left")}
         OutlinedButton(onClick={view=view.transform(0.0,0.0,40.0,0.0,1.0)}){Text("Right")}
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         OutlinedButton(onClick={view=view.transform(0.0,0.0,0.0,-40.0,1.0)}){Text("Up")}
         OutlinedButton(onClick={view=view.transform(0.0,0.0,0.0,40.0,1.0)}){Text("Down")}
     }
