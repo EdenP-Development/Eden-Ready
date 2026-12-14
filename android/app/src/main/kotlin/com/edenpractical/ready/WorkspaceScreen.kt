@@ -16,7 +16,15 @@ private fun WorkspaceCategory.displayName() = name.lowercase().replaceFirstChar 
 @Composable
 fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, status: String,
                     onCreate: (String, WorkspaceCategory) -> Unit, onSelect: (String) -> Unit, persistedMaps: MapCatalog? = null,
-                    onSaveMaps: ((MapCatalog, (Boolean) -> Unit) -> Unit)? = null) {
+                    onSaveMaps: ((MapCatalog, (Boolean) -> Unit) -> Unit)? = null,
+                    mapAvailable:Boolean=true, persistedPlans:PlanCatalog?=null, planAvailable:Boolean=true,
+                    onSavePlans: ((PlanCatalog, (Boolean)->Unit)->Unit)?=null) {
+    var sessionPlans by remember { mutableStateOf(PlanCatalog()) }
+    val plans=persistedPlans ?: sessionPlans
+    fun savePlan(next:PlanCatalog,confirmed:()->Unit) {
+        if(onSavePlans==null) {sessionPlans=next;confirmed()}
+        else onSavePlans(next) {if(it) confirmed()}
+    }
     var sessionMaps by remember { mutableStateOf(MapCatalog()) }
     val maps = persistedMaps ?: sessionMaps
     fun save(next: MapCatalog, confirmed: () -> Unit = {}) {
@@ -67,7 +75,12 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
             } else {
                 Text(page,style=MaterialTheme.typography.titleLarge)
                 Text(selected?.name ?: "Select a workspace from Home.")
-                if(page=="Maps" && selected!=null) {
+                if(page=="Plans" && selected!=null) {
+                    if(!planAvailable) Text("Plan record unavailable. Original preserved; editing disabled.")
+                    else WorkspacePlanEditor(book,selected.id,plans,writable && !busy,persistedPlans!=null,::savePlan)
+                } else if(page=="Maps" && selected!=null && !mapAvailable) {
+                    Text("Map record unavailable. Original preserved; editing disabled.")
+                } else if(page=="Maps" && selected!=null) {
                     WorkspaceMapCatalog(book, selected.id, maps, writable && !busy, persistedMaps != null) { save(it) }
                     val drawing = maps.selected(selected.id)
                     if (drawing != null) {
