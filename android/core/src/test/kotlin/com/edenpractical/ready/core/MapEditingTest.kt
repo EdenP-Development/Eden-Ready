@@ -45,4 +45,15 @@ class MapEditingTest {
         assertFalse(h.canRedo)
         assertEquals(35,h.current.elements.size)
     }
+    @Test fun pointAndLabelEditsPreserveIdentity() {
+        val wall=MapElement(id(),MapKind.WALL,listOf(p(0.0,0.0),p(20.0,0.0)))
+        val original=doc().add(wall)
+        val next=original.movePoint(wall.id,1,0.0,10.0).relabel(wall.id," North wall ")
+        assertEquals(wall.id,next.elements.single().id)
+        assertEquals(listOf(p(0.0,0.0),p(20.0,10.0)),next.elements.single().points)
+        assertEquals("North wall",next.elements.single().label)
+        assertEquals(wall,original.elements.single())
+        assertThrows(IllegalArgumentException::class.java){original.movePoint(wall.id,1,-20.0,0.0)}
+        assertThrows(IllegalArgumentException::class.java){original.relabel(wall.id,"x".repeat(101))}
+    }
 }
