@@ -11,20 +11,41 @@ enum class ContingencyTier { PRIMARY, ALTERNATE, CONTINGENCY, EMERGENCY }
 data class PlanArrangement(val tier:ContingencyTier,val instructions:String="") {
     init { require(planText(instructions,4000)) }
 }
+/** Manually entered local contact; no device contact permission required. */
+data class PlanContact(val id:String,val name:String,val role:String="",val phone:String="",
+                       val responsibility:String="",val backup:String="",val notes:String="") {
+    init {
+        require(planId(id))
+        require(name.isNotBlank() && name==name.trim() && name.length<=100 && name.none {it.isISOControl()})
+        require(listOf(role,phone,backup).all {it.length<=160 && it.none {ch->ch.isISOControl()}})
+        require(planText(responsibility,2000) && planText(notes,2000))
+    }
+}
 class EmergencyPlan(val id:String,val workspaceId:String,val title:String,
                     val hazard:String="",val notes:String="",
-                    arrangements:List<PlanArrangement> = emptyList()) {
+                    arrangements:List<PlanArrangement> = emptyList(),contacts:List<PlanContact> = emptyList()) {
     val arrangements:List<PlanArrangement> = Collections.unmodifiableList(ArrayList(arrangements))
+    val contacts:List<PlanContact> = Collections.unmodifiableList(ArrayList(contacts))
     init {
+        require(this.contacts.size<=100 && this.contacts.map {it.id}.distinct().size==this.contacts.size)
         require(planId(id) && planId(workspaceId))
         require(title.isNotBlank() && title==title.trim() && title.length<=80 && title.none { it.isISOControl() })
         require(hazard.length<=100 && hazard.none { it.isISOControl() })
         require(planText(notes,8000))
         require(this.arrangements.size<=4 && this.arrangements.map { it.tier }.distinct().size==this.arrangements.size)
     }
-    fun edit(title:String,hazard:String,notes:String)=EmergencyPlan(id,workspaceId,title.trim(),hazard.trim(),notes,arrangements)
+    fun edit(title:String,hazard:String,notes:String)=EmergencyPlan(id,workspaceId,title.trim(),hazard.trim(),notes,arrangements,contacts)
     fun arrange(tier:ContingencyTier,instructions:String)=EmergencyPlan(id,workspaceId,title,hazard,notes,
-        (arrangements.filterNot { it.tier==tier }+PlanArrangement(tier,instructions)).sortedBy { it.tier.ordinal })
+        (arrangements.filterNot { it.tier==tier }+PlanArrangement(tier,instructions)).sortedBy { it.tier.ordinal },contacts)
+    fun addContact(name:String,id:String=UUID.randomUUID().toString())=EmergencyPlan(this.id,workspaceId,title,hazard,notes,arrangements,contacts+PlanContact(id,name.trim()))
+    fun replaceContact(contact:PlanContact):EmergencyPlan {
+        require(contacts.any {it.id==contact.id})
+        return EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts.map {if(it.id==contact.id) contact else it})
+    }
+    fun removeContact(contactId:String):EmergencyPlan {
+        require(contacts.any {it.id==contactId})
+        return EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts.filterNot {it.id==contactId})
+    }
 }
 class PlanCatalog(plans:List<EmergencyPlan> = emptyList(),selections:Map<String,String> = emptyMap()) {
     val plans:List<EmergencyPlan> = Collections.unmodifiableList(ArrayList(plans))
