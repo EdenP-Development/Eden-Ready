@@ -34,7 +34,7 @@ jobs:
       - name: Build and verify core
         run: |
           gradle -p android :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
-          python android/scripts/verify_tests.py android/core/build/test-results/test 47
+          python android/scripts/verify_tests.py android/core/build/test-results/test 49
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -49,7 +49,7 @@ jobs:
           disable-animations: true
           script: |
             gradle -p android :app:connectedDebugAndroidTest
-            python android/scripts/verify_tests.py android/app/build/outputs/androidTest-results/connected/debug 11
+            python android/scripts/verify_tests.py android/app/build/outputs/androidTest-results/connected/debug 12
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             export ANDROID_SERIAL="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}')"
             EDEN_DISPOSABLE_CI=1 python android/scripts/cold_restart.py
