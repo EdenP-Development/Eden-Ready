@@ -26,7 +26,7 @@ class OpeningPlacementTest {
         assertNull(WallPlacement.place(original, MapKind.DOOR, listOf(a,a)))
         assertNull(WallPlacement.place(original, MapKind.EXIT, listOf(a,b)))
         assertNull(WallPlacement.place(original, MapKind.EXIT, emptyList()))
-        assertNull(WallPlacement.place(original, MapKind.RALLY, listOf(a)))
+        assertNull(WallPlacement.place(original, MapKind.PRIMARY_ROUTE, listOf(a,b)))
         assertTrue(original.elements.isEmpty())
     }
 }
