@@ -17,6 +17,7 @@ private fun WorkspaceCategory.displayName() = name.lowercase().replaceFirstChar 
 fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, status: String,
                     onCreate: (String, WorkspaceCategory) -> Unit, onSelect: (String) -> Unit) {
     var maps by remember { mutableStateOf(MapCatalog()) }
+    val histories = remember { mutableStateMapOf<String, MapEditHistory>() }
     var page by rememberSaveable { mutableStateOf("Home") }
     var name by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(WorkspaceCategory.RESIDENCE.name) }
@@ -63,9 +64,29 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                 if(page=="Maps" && selected!=null) {
                     WorkspaceMapCatalog(book, selected.id, maps, writable && !busy) { maps = it }
                     val drawing = maps.selected(selected.id)
-                    if (drawing != null) MapStudioCanvas(drawing, onChange = if (writable && !busy) { updated ->
-                        maps = maps.replace(selected.id, updated)
-                    } else null)
+                    if (drawing != null) {
+                        val history = (histories[drawing.id] ?: MapEditHistory(drawing)).record(drawing)
+                        val editable = writable && !busy
+                        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(enabled=editable && history.canUndo,onClick={
+                                val next=history.undo()
+                                histories[drawing.id]=next
+                                maps=maps.replace(selected.id,next.current)
+                            }) {Text("Undo")}
+                            OutlinedButton(enabled=editable && history.canRedo,onClick={
+                                val next=history.redo()
+                                histories[drawing.id]=next
+                                maps=maps.replace(selected.id,next.current)
+                            }) {Text("Redo")}
+                        }
+                        MapStudioCanvas(drawing, onChange = if (editable) { updated ->
+                            val latest = maps.selected(selected.id)
+                            if(latest != null && latest.id == updated.id && latest.workspaceId == updated.workspaceId) {
+                                histories[updated.id]=(histories[updated.id] ?: MapEditHistory(latest)).record(latest).record(updated)
+                                maps=maps.replace(selected.id,updated)
+                            }
+                        } else null)
+                    }
                     else Text("Create a map to open the drawing canvas.")
                 }
                 else Text("This module is planned and is not yet available.")
