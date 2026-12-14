@@ -69,5 +69,6 @@ fun WorkspacePlanEditor(book:WorkspaceBook, workspaceId:String,catalog:PlanCatal
             OutlinedButton(onClick={next?.let {onChange(catalog.replace(workspaceId,it)) {}}},
                 enabled=writable && next!=null && draft!=existing){Text("Save ${label.lowercase()} arrangement")}
         }
+        PlanContactsEditor(selected,writable) { next,confirmed -> onChange(catalog.replace(workspaceId,next),confirmed) }
     }
 }
