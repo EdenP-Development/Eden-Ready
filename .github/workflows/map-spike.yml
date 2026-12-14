@@ -1,0 +1,17 @@
+name: ER-02 map spike checks
+on:
+  push:
+    paths: ['spikes/map-studio/**', '.github/workflows/map-spike.yml']
+  pull_request:
+    paths: ['spikes/map-studio/**', '.github/workflows/map-spike.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test spikes/map-studio/model.test.mjs
