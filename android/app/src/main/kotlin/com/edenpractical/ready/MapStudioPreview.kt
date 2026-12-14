@@ -39,7 +39,7 @@ fun MapStudioPreview(workspaceId:String){
 }
 
 @Composable
-fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((MapDocument) -> Unit)? = null){
+fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, persistent: Boolean = false, onChange: ((MapDocument) -> Unit)? = null){
     var selecting by remember(doc.id,doc.workspaceId) { mutableStateOf(false) }
     var selectedId by remember(doc.id,doc.workspaceId) { mutableStateOf<String?>(null) }
     val selectedElement=doc.elements.firstOrNull { it.id==selectedId }
@@ -60,7 +60,7 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
     LaunchedEffect(drawingActive) { if (!drawingActive) { start = null; waypoints = emptyList(); tool = null } }
     LaunchedEffect(onChange==null) { if(onChange==null) { selecting=false; selectedId=null } }
     Text(if (synthetic) "Map Studio — synthetic preview" else "Drawing: ${doc.name}",style=MaterialTheme.typography.titleLarge)
-    Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
+    Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else if(persistent) "Local drawing. Abstract units, not a validated evacuation plan." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
     if (doc.elements.isEmpty()) Text("Blank map")
     if (!synthetic && onChange != null) {
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
