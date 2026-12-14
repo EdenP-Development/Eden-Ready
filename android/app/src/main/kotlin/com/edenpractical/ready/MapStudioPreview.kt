@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.edenpractical.ready.core.*
 import java.util.UUID
@@ -49,7 +51,8 @@ fun MapStudioPreview(workspaceId:String){
         OutlinedButton(onClick={view=view.transform(0.0,0.0,0.0,40.0,1.0)}){Text("Down")}
     }
     Canvas(Modifier.fillMaxWidth().height(320.dp)
-        .semantics{contentDescription="Synthetic map with walls, door, exit, two routes, assembly point and equipment."}
+        .testTag("map-preview-canvas")
+        .semantics{stateDescription="Zoom ${view.scale}; offset ${view.x}, ${view.y}"; contentDescription="Synthetic map with walls, door, exit, two routes, assembly point and equipment."}
         .pointerInput(workspaceId){detectTransformGestures{centroid,pan,zoom,_->
             view= view.transform(centroid.x.toDouble()/density,centroid.y.toDouble()/density,
                 pan.x.toDouble()/density,pan.y.toDouble()/density,zoom.toDouble())
