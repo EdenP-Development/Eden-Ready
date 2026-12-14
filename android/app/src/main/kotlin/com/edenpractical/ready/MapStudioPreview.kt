@@ -34,9 +34,15 @@ private fun sampleMap(workspaceId:String):MapDocument {
 @Composable
 fun MapStudioPreview(workspaceId:String){
     val doc=remember(workspaceId){sampleMap(workspaceId)}
-    var view by remember(workspaceId){mutableStateOf(MapViewport())}
-    Text("Map Studio — synthetic preview",style=MaterialTheme.typography.titleLarge)
-    Text("Illustrative geometry only. No map saving or route validation.")
+    MapStudioCanvas(doc, synthetic = true)
+}
+
+@Composable
+fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false){
+    var view by remember(doc.workspaceId, doc.id){mutableStateOf(MapViewport())}
+    Text(if (synthetic) "Map Studio — synthetic preview" else "Drawing: ${doc.name}",style=MaterialTheme.typography.titleLarge)
+    Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
+    if (doc.elements.isEmpty()) Text("Blank map — drawing tools coming next.")
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         OutlinedButton(onClick={view=view.transform(0.0,0.0,0.0,0.0,1.25)}){Text("Zoom in")}
         OutlinedButton(onClick={view=view.transform(0.0,0.0,0.0,0.0,0.8)}){Text("Zoom out")}
@@ -52,8 +58,8 @@ fun MapStudioPreview(workspaceId:String){
     }
     Canvas(Modifier.fillMaxWidth().height(320.dp)
         .testTag("map-preview-canvas")
-        .semantics{stateDescription="Zoom ${view.scale}; offset ${view.x}, ${view.y}"; contentDescription="Synthetic map with walls, door, exit, two routes, assembly point and equipment."}
-        .pointerInput(workspaceId){detectTransformGestures{centroid,pan,zoom,_->
+        .semantics{stateDescription="Zoom ${view.scale}; offset ${view.x}, ${view.y}"; contentDescription=if (synthetic) "Synthetic map with walls, door, exit, two routes, assembly point and equipment." else "Map ${doc.name}, ${doc.elements.size} elements."}
+        .pointerInput(doc.workspaceId, doc.id){detectTransformGestures{centroid,pan,zoom,_->
             view= view.transform(centroid.x.toDouble()/density,centroid.y.toDouble()/density,
                 pan.x.toDouble()/density,pan.y.toDouble()/density,zoom.toDouble())
         }}){
