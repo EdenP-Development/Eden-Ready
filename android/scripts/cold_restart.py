@@ -1,59 +1,56 @@
-"""Disposable CI emulator only: real process stop/relaunch with exact saved bytes."""
-import os, subprocess, time, re, xml.etree.ElementTree as ET
-
-PACKAGE = "com.edenpractical.ready.debug"
-ACTIVITY = PACKAGE + "/com.edenpractical.ready.MainActivity"
-SERIAL = os.environ.get("ANDROID_SERIAL", "")
-if os.environ.get("EDEN_DISPOSABLE_CI") != "1" or not re.fullmatch(r"emulator-\d+", SERIAL):
-    raise SystemExit("Explicit disposable emulator serial required")
+"""Synthetic workspace cold restart; dedicated disposable debug emulator only."""
+import os, subprocess, time, re, xml.etree.ElementTree as ET, base64, uuid
+PACKAGE="com.edenpractical.ready.debug"
+ACTIVITY=PACKAGE+"/com.edenpractical.ready.MainActivity"
+SERIAL=os.environ.get("ANDROID_SERIAL","")
+XML="/sdcard/eden-ready-window.xml"
+if os.environ.get("EDEN_DISPOSABLE_CI")!="1" or not re.fullmatch(r"emulator-\d+",SERIAL):
+    raise SystemExit("Explicit disposable emulator required")
 def adb(*args):
-    return subprocess.check_output(["adb","-s",SERIAL,*args],timeout=30)
+    return subprocess.check_output(["adb","-s",SERIAL,*args],timeout=40)
 def shell(*args):
     return adb("shell",*args).decode().strip()
 def node(text):
     deadline=time.monotonic()+25
     while time.monotonic()<deadline:
-        shell("uiautomator","dump","/sdcard/eden-starter-window.xml")
-        xml=adb("exec-out","cat","/sdcard/eden-starter-window.xml")
-        for n in ET.fromstring(xml).iter("node"):
+        shell("uiautomator","dump",XML)
+        for n in ET.fromstring(adb("exec-out","cat",XML)).iter("node"):
             if n.get("text")==text: return n
-        time.sleep(.25)
+        time.sleep(.4)
     raise RuntimeError("UI text not found: "+text)
 def launch():
     shell("am","start","-W","-n",ACTIVITY)
 def record():
-    return adb("exec-out","run-as",PACKAGE,"cat","files/progress.record")
-# connectedDebugAndroidTest can uninstall the app after execution.
-# Require an explicitly installed fixture before any destructive action.
-if shell("getprop","ro.kernel.qemu") != "1":
-    raise SystemExit("Not an emulator")
-if not shell("pm","path",PACKAGE).startswith("package:"):
-    raise SystemExit("Demo APK not installed")
-try:
-    if shell("pm","clear",PACKAGE)!="Success": raise RuntimeError("Fixture reset failed")
-    launch()
-    node("Progress ready.")
-    node("Count: 0")
-    coords=list(map(int,re.findall(r"\d+",node("Add one").get("bounds",""))))
-    if len(coords)!=4: raise RuntimeError("Missing button bounds")
-    shell("input","tap",str((coords[0]+coords[2])//2),str((coords[1]+coords[3])//2))
-    node("Saved locally.")
-    node("Count: 1")
-    before=record()
-    if before!=b"eden-local\n1\n1": raise RuntimeError("Unexpected saved bytes")
+    return adb("exec-out","run-as",PACKAGE,"cat","files/workspaces.record")
+def stop():
     shell("am","force-stop",PACKAGE)
-    # pidof exit 1 means no process. Other errors fail closed.
-    stopped=subprocess.run(["adb","-s",SERIAL,"shell","pidof",PACKAGE],capture_output=True,timeout=30)
-    if stopped.returncode!=1 or stopped.stdout.strip(): raise RuntimeError("Process stop not verified")
+    p=subprocess.run(["adb","-s",SERIAL,"shell","pidof",PACKAGE],capture_output=True,timeout=30)
+    if p.returncode!=1 or p.stdout.strip(): raise RuntimeError("Process stop not verified")
+if shell("getprop","ro.kernel.qemu")!="1" or not shell("pm","path",PACKAGE).startswith("package:"):
+    raise SystemExit("Installed disposable debug emulator fixture required")
+# Seed via run-as to isolate process reopening from separate UI-create acceptance.
+# No clear/uninstall; refuse to replace any existing workspace file.
+wid=str(uuid.UUID("91b98d01-0782-40b2-a738-2a38e4691552"))
+label=base64.urlsafe_b64encode(b"Synthetic Restart").decode().rstrip("=")
+expected=f"eden-local\n1\n{wid}\n{wid}|RESIDENCE|{label}".encode()
+stop()
+for suffix in ("",".bak",".new"):
+    result=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e","files/workspaces.record"+suffix],capture_output=True,timeout=30)
+    if result.returncode!=1 or result.stderr.strip(): raise RuntimeError("Existing record or unavailable fixture; refusing overwrite")
+# Dedicated fresh installation only. noclobber adds a second overwrite guard.
+cmd="umask 077; mkdir -p files; set -C; cat > files/workspaces.record"
+subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"sh","-c","'"+cmd+"'"],input=expected,check=True,timeout=30)
+try:
+    assert record()==expected
     launch()
-    node("Progress ready.")
-    node("Count: 1")
-    if record()!=before: raise RuntimeError("Record changed on restart")
-    print("COLD_RESTART PASS: process stopped, UI count restored, exact record unchanged",flush=True)
+    node("Workspaces ready")
+    node("Synthetic Restart · Residence · Selected")
+    stop()
+    launch()
+    node("Workspaces ready")
+    node("Synthetic Restart · Residence · Selected")
+    assert record()==expected
+    print("COLD_RESTART PASS: seeded synthetic workspace reopened after real process stop; exact bytes retained",flush=True)
 finally:
-    # Preserve the primary error even if cleanup fails.
-    for args in [("am","force-stop",PACKAGE),("pm","clear",PACKAGE),("rm","-f","/sdcard/eden-starter-window.xml")]:
-        try:
-            shell(*args)
-        except (subprocess.SubprocessError, OSError) as exc:
-            print(f"Cleanup warning: {exc}",flush=True)
+    shell("am","force-stop",PACKAGE)
+    shell("rm","-f",XML)
