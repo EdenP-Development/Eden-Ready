@@ -18,6 +18,13 @@ def node(text):
             if n.get("text")==text: return n
         time.sleep(.4)
     raise RuntimeError("UI text not found: "+text)
+def tap_node(text):
+    n=node(text)
+    bounds=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+    assert len(bounds)==4
+    shell("input","tap",str((bounds[0]+bounds[2])//2),str((bounds[1]+bounds[3])//2))
+def map_record():
+    return adb("exec-out","run-as",PACKAGE,"cat","files/maps.record")
 def launch():
     shell("am","start","-W","-n",ACTIVITY)
 def record():
@@ -50,6 +57,28 @@ try:
     node("Workspaces ready")
     node("Synthetic Restart · Residence · Selected")
     assert record()==expected
+    # UI-create a real map through the production save path.
+    for suffix in ("",".bak",".new"):
+        result=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e","files/maps.record"+suffix],capture_output=True,timeout=30)
+        if result.returncode!=1 or result.stderr.strip(): raise RuntimeError("Existing map record; refusing fixture")
+    tap_node("Maps")
+    tap_node("New map name")
+    shell("input","text","RestartMap")
+    shell("input","keyevent","4")
+    tap_node("Create map")
+    node("Map saved")
+    saved=map_record()
+    assert saved.startswith(b"eden-local\\n1\\nmaps-v1\\n")
+    assert wid.encode() in saved
+    assert base64.urlsafe_b64encode(b"RestartMap").rstrip(b"=") in saved
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Maps")
+    node("RestartMap · Selected map")
+    assert map_record()==saved
+    assert record()==expected
+    print("MAP_COLD_RESTART PASS: UI-created map reopened after real process stop; exact bytes retained",flush=True)
     print("COLD_RESTART PASS: seeded synthetic workspace reopened after real process stop; exact bytes retained",flush=True)
 finally:
     shell("am","force-stop",PACKAGE)
