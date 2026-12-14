@@ -19,6 +19,10 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
                 .append(enc(p.title)).append('|').append(enc(p.hazard)).append('|').append(enc(p.notes))
             for(a in p.arrangements.sortedBy { it.tier.ordinal })
                 append("\nA|").append(a.tier.name).append('|').append(enc(a.instructions))
+            for(c in p.contacts)
+                append("\nC|").append(c.id).append('|').append(enc(c.name)).append('|')
+                    .append(enc(c.role)).append('|').append(enc(c.phone)).append('|')
+                    .append(enc(c.responsibility)).append('|').append(enc(c.backup)).append('|').append(enc(c.notes))
         }
         for((w,p) in value.selections.toSortedMap())
             append("\nS|").append(w).append('|').append(p)
@@ -31,13 +35,15 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
         val selections=linkedMapOf<String,String>()
         var header:List<String>?=null
         var arrangements=mutableListOf<PlanArrangement>()
+        var contacts=mutableListOf<PlanContact>()
         var selecting=false
         fun flush() {
             val h=header ?: return
-            plans.add(EmergencyPlan(h[1],h[2],dec(h[3]),dec(h[4]),dec(h[5]),arrangements))
+            plans.add(EmergencyPlan(h[1],h[2],dec(h[3]),dec(h[4]),dec(h[5]),arrangements,contacts))
             require(plans.size<=200)
             header=null
             arrangements=mutableListOf()
+            contacts=mutableListOf()
         }
         for(line in lines.drop(1)) {
             val f=line.split('|')
@@ -46,6 +52,10 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
                 "A" -> {
                     require(!selecting && header!=null && f.size==3 && arrangements.size<4)
                     arrangements.add(PlanArrangement(ContingencyTier.valueOf(f[1]),dec(f[2])))
+                }
+                "C" -> {
+                    require(!selecting && header!=null && f.size==8 && contacts.size<100)
+                    contacts.add(PlanContact(f[1],dec(f[2]),dec(f[3]),dec(f[4]),dec(f[5]),dec(f[6]),dec(f[7])))
                 }
                 "S" -> {
                     require(f.size==3); flush(); selecting=true
