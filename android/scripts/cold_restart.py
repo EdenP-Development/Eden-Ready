@@ -68,11 +68,17 @@ try:
         result=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e","files/maps.record"+suffix],capture_output=True,timeout=30)
         if result.returncode!=1 or result.stderr.strip(): raise RuntimeError("Existing map record; refusing fixture")
     tap_node("Maps")
-    tap_node("New map name")
+    tap_node("New map name",scroll=True)
     shell("input","text","RestartMap")
     shell("input","keyevent","4")
-    tap_node("Create map")
-    node("Map saved")
+    tap_node("Create map",scroll=True)
+    # The save status is above the editor; poll the actual record instead.
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        try:
+            if map_record().startswith(b"eden-local\n1\nmaps-v1\n"): break
+        except subprocess.CalledProcessError: pass
+        time.sleep(.25)
     saved=map_record()
     assert saved.startswith(b"eden-local\n1\nmaps-v1\n")
     assert wid.encode() in saved
@@ -105,11 +111,17 @@ try:
     launch()
     node("Workspaces ready")
     tap_node("Plans")
-    tap_node("New plan title")
+    tap_node("New plan title",scroll=True)
     shell("input","text","RestartPlan")
     shell("input","keyevent","4")
-    tap_node("Create plan")
-    node("Plan saved")
+    tap_node("Create plan",scroll=True)
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        try:
+            if plan_record().startswith(b"eden-local\n1\nplans-v1\n"): break
+        except subprocess.CalledProcessError: pass
+        time.sleep(.25)
+    assert plan_record().startswith(b"eden-local\n1\nplans-v1\n")
     tap_node("Hazard or situation",scroll=True)
     shell("input","text","SyntheticWeather")
     shell("input","keyevent","4")
