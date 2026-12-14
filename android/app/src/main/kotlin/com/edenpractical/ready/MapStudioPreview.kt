@@ -2,6 +2,7 @@ package com.edenpractical.ready
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,11 +39,34 @@ fun MapStudioPreview(workspaceId:String){
 }
 
 @Composable
-fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false){
+fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((MapDocument) -> Unit)? = null){
     var view by remember(doc.workspaceId, doc.id){mutableStateOf(MapViewport())}
+    var drawing by remember(doc.id, doc.workspaceId) { mutableStateOf(false) }
+    var snap by remember(doc.id, doc.workspaceId) { mutableStateOf(true) }
+    var start by remember(doc.id, doc.workspaceId) { mutableStateOf<MapPoint?>(null) }
+    var notice by remember(doc.id, doc.workspaceId) { mutableStateOf("") }
+    val currentDoc by rememberUpdatedState(doc)
+    val currentChange by rememberUpdatedState(onChange)
+    val drawingActive = drawing && onChange != null && !synthetic
+    LaunchedEffect(drawingActive) { if (!drawingActive) { start = null; drawing = false } }
     Text(if (synthetic) "Map Studio — synthetic preview" else "Drawing: ${doc.name}",style=MaterialTheme.typography.titleLarge)
     Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
-    if (doc.elements.isEmpty()) Text("Blank map — drawing tools coming next.")
+    if (doc.elements.isEmpty()) Text("Blank map")
+    if (!synthetic && onChange != null) {
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            FilterChip(selected=!drawingActive,onClick={drawing=false;start=null;notice=""},label={Text("Navigate")})
+            FilterChip(selected=drawingActive,onClick={drawing=true;notice=""},label={Text("Draw wall")})
+        }
+        if (drawingActive) {
+            Row {
+                Checkbox(checked=snap,onCheckedChange={snap=it;start=null;notice=""})
+                Text("Snap to grid",modifier=Modifier.padding(top=12.dp))
+            }
+            Text(if(start==null) "Tap the first wall endpoint." else "Tap the second wall endpoint.")
+            OutlinedButton(onClick={start=null;notice="Placement cancelled"},enabled=start!=null){Text("Cancel wall")}
+            if(notice.isNotEmpty()) Text(notice)
+        }
+    }
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         OutlinedButton(onClick={view=view.transform(0.0,0.0,0.0,0.0,1.25)}){Text("Zoom in")}
         OutlinedButton(onClick={view=view.transform(0.0,0.0,0.0,0.0,0.8)}){Text("Zoom out")}
@@ -59,13 +83,38 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false){
     Canvas(Modifier.fillMaxWidth().height(320.dp)
         .testTag("map-preview-canvas")
         .semantics{stateDescription="Zoom ${view.scale}; offset ${view.x}, ${view.y}"; contentDescription=if (synthetic) "Synthetic map with walls, door, exit, two routes, assembly point and equipment." else "Map ${doc.name}, ${doc.elements.size} elements."}
-        .pointerInput(doc.workspaceId, doc.id){detectTransformGestures{centroid,pan,zoom,_->
+        .pointerInput(doc.workspaceId, doc.id, drawingActive, snap){
+            if(drawingActive) detectTapGestures { tap ->
+                val change = currentChange
+                if (change != null) {
+                    val point = WallPlacement.point(view,tap.x.toDouble()/density,tap.y.toDouble()/density,snap)
+                    val first = start
+                    when {
+                        point == null -> notice = "Point outside drawing bounds"
+                        first == null -> { start = point; notice = "" }
+                        else -> {
+                            val next = WallPlacement.complete(currentDoc, first, point)
+                            if(next == null) notice = "Choose a different valid endpoint"
+                            else { change(next); start = null; notice = "Wall added" }
+                        }
+                    }
+                }
+            } else detectTransformGestures{centroid,pan,zoom,_->
             view= view.transform(centroid.x.toDouble()/density,centroid.y.toDouble()/density,
                 pan.x.toDouble()/density,pan.y.toDouble()/density,zoom.toDouble())
         }}){
         drawRect(Color(0xFFF8FAF8))
         fun pos(p:MapPoint):Offset{val (x,y)=view.screen(p);return Offset(x.toFloat()*density,y.toFloat()*density)}
         clipRect{
+            if (drawingActive && snap) {
+                val step = 10.0 * view.scale * density
+                if (step >= 8.0) {
+                    var x = ((view.x * density % step + step) % step).toFloat()
+                    while (x < size.width) { drawLine(Color(0xFFDFE8DF),Offset(x,0f),Offset(x,size.height)); x += step.toFloat() }
+                    var y = ((view.y * density % step + step) % step).toFloat()
+                    while (y < size.height) { drawLine(Color(0xFFDFE8DF),Offset(0f,y),Offset(size.width,y)); y += step.toFloat() }
+                }
+            }
             doc.elements.forEach{e->
                 val color=when(e.kind){
                     MapKind.WALL->Color(0xFF263238);MapKind.DOOR->Color(0xFF795548)
@@ -88,6 +137,7 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false){
                     }
                 }
             }
+            if (drawingActive) start?.let { drawCircle(Color(0xFF176A42),6f*density,pos(it)) }
         }
     }
     Text("Legend: solid wall • brown door • long-dash primary • short-dash alternate • square exit • circle assembly • cross equipment")
