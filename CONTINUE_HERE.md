@@ -124,3 +124,6 @@ Exact e44a01d retry 49395079011/job 152032704077 passed 63/16 and both cold rest
 
 ## ER-04 closeout — 2026-12-14
 Exact head 956a29b runtime 49404014006/job 152061186323 passed 63 core/17 emulator, zero failures/errors/skips, build/lint and both actual cold restart checks. PR #7 normal merge accepted at e8602c342c0975932da43a75753aac3cc909a83e. ESIP scoped hub delta a392881b..385febfb: 20 commits, relevant branding/publishing/monetization reviewed; existing EPS identity and two-secret signing unchanged, no paid safety gate. Next ER-05 linked household plans and contingencies; three icon concepts at branding milestone. Physical acceptance, print, calibrated scale, signed upgrades, independent recovery and actual production privacy hardening remain pending. No release authorization.
+
+## ER-05A — emergency plan model and codec
+Draft PR #8 feat/er05-plans from 0443856. Model 87c93c4, tests ed292e8, codec c72b7ff, protected write and roundtrip tests added. CI now requires 69 core/17 emulator. New source unverified. Plan catalog is workspace-scoped, optional PACE, provisional bounds, versioned plans-v1; no actual app storage wiring, UI, map links or response view yet. Next verify exact head, wire separate plans.record with existing LocalStore, then integrate plan editor. Existing signing and map records unchanged. No release.
