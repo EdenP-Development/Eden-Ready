@@ -59,7 +59,8 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
             } else {
                 Text(page,style=MaterialTheme.typography.titleLarge)
                 Text(selected?.name ?: "Select a workspace from Home.")
-                Text("This module is planned and is not yet available.")
+                if(page=="Maps" && selected!=null) MapStudioPreview(selected.id)
+                else Text("This module is planned and is not yet available.")
                 OutlinedButton(onClick={page="Home"}) { Text("Return home") }
             }
         }
