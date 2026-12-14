@@ -40,6 +40,9 @@ fun MapStudioPreview(workspaceId:String){
 
 @Composable
 fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((MapDocument) -> Unit)? = null){
+    var selecting by remember(doc.id,doc.workspaceId) { mutableStateOf(false) }
+    var selectedId by remember(doc.id,doc.workspaceId) { mutableStateOf<String?>(null) }
+    val selectedElement=doc.elements.firstOrNull { it.id==selectedId }
     var view by remember(doc.workspaceId, doc.id){mutableStateOf(MapViewport())}
     var tool by remember(doc.id, doc.workspaceId) { mutableStateOf<MapKind?>(null) }
     var snap by remember(doc.id, doc.workspaceId) { mutableStateOf(true) }
@@ -55,25 +58,42 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
     val markerTool = tool in setOf(MapKind.EXIT, MapKind.RALLY, MapKind.EQUIPMENT)
     val routeTool = tool == MapKind.PRIMARY_ROUTE || tool == MapKind.ALTERNATE_ROUTE
     LaunchedEffect(drawingActive) { if (!drawingActive) { start = null; waypoints = emptyList(); tool = null } }
+    LaunchedEffect(onChange==null) { if(onChange==null) { selecting=false; selectedId=null } }
     Text(if (synthetic) "Map Studio — synthetic preview" else "Drawing: ${doc.name}",style=MaterialTheme.typography.titleLarge)
     Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
     if (doc.elements.isEmpty()) Text("Blank map")
     if (!synthetic && onChange != null) {
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            FilterChip(selected=!drawingActive,onClick={tool=null;start=null;waypoints=emptyList();notice=""},label={Text("Navigate")})
-            FilterChip(selected=tool==MapKind.WALL,onClick={tool=MapKind.WALL;start=null;waypoints=emptyList();notice=""},label={Text("Draw wall")})
+            FilterChip(selected=!drawingActive && !selecting,onClick={selecting=false;selectedId=null;tool=null;start=null;waypoints=emptyList();notice=""},label={Text("Navigate")})
+            FilterChip(selected=tool==MapKind.WALL,onClick={selecting=false;selectedId=null;tool=MapKind.WALL;start=null;waypoints=emptyList();notice=""},label={Text("Draw wall")})
         }
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            FilterChip(selected=tool==MapKind.DOOR,onClick={tool=MapKind.DOOR;start=null;waypoints=emptyList();notice=""},label={Text("Draw door")})
-            FilterChip(selected=tool==MapKind.EXIT,onClick={tool=MapKind.EXIT;start=null;waypoints=emptyList();notice=""},label={Text("Place exit")})
+            FilterChip(selected=tool==MapKind.DOOR,onClick={selecting=false;selectedId=null;tool=MapKind.DOOR;start=null;waypoints=emptyList();notice=""},label={Text("Draw door")})
+            FilterChip(selected=tool==MapKind.EXIT,onClick={selecting=false;selectedId=null;tool=MapKind.EXIT;start=null;waypoints=emptyList();notice=""},label={Text("Place exit")})
         }
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            FilterChip(selected=tool==MapKind.RALLY,onClick={tool=MapKind.RALLY;start=null;waypoints=emptyList();notice=""},label={Text("Assembly point")})
-            FilterChip(selected=tool==MapKind.EQUIPMENT,onClick={tool=MapKind.EQUIPMENT;start=null;waypoints=emptyList();notice=""},label={Text("Equipment")})
+            FilterChip(selected=tool==MapKind.RALLY,onClick={selecting=false;selectedId=null;tool=MapKind.RALLY;start=null;waypoints=emptyList();notice=""},label={Text("Assembly point")})
+            FilterChip(selected=tool==MapKind.EQUIPMENT,onClick={selecting=false;selectedId=null;tool=MapKind.EQUIPMENT;start=null;waypoints=emptyList();notice=""},label={Text("Equipment")})
         }
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            FilterChip(selected=tool==MapKind.PRIMARY_ROUTE,onClick={tool=MapKind.PRIMARY_ROUTE;start=null;waypoints=emptyList();notice=""},label={Text("Primary route")})
-            FilterChip(selected=tool==MapKind.ALTERNATE_ROUTE,onClick={tool=MapKind.ALTERNATE_ROUTE;start=null;waypoints=emptyList();notice=""},label={Text("Alternate route")})
+            FilterChip(selected=tool==MapKind.PRIMARY_ROUTE,onClick={selecting=false;selectedId=null;tool=MapKind.PRIMARY_ROUTE;start=null;waypoints=emptyList();notice=""},label={Text("Primary route")})
+            FilterChip(selected=tool==MapKind.ALTERNATE_ROUTE,onClick={selecting=false;selectedId=null;tool=MapKind.ALTERNATE_ROUTE;start=null;waypoints=emptyList();notice=""},label={Text("Alternate route")})
+        }
+        FilterChip(selected=selecting,onClick={tool=null;start=null;waypoints=emptyList();selecting=true;selectedId=null;notice=""},label={Text("Select element")})
+        if(selecting) {
+            Text(if(selectedElement==null) "Tap an element to select it." else "Selected: " + selectedElement.kind.name.lowercase().replace('_',' '))
+            if(selectedElement!=null) {
+                val element=selectedElement
+                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,-10.0,0.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move left")}
+                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,10.0,0.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move right")}
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,-10.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move up")}
+                    OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,10.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move down")}
+                }
+                OutlinedButton(onClick={currentChange?.invoke(currentDoc.remove(element.id));selectedId=null}){Text("Delete element")}
+            }
         }
         if (drawingActive) {
             Row {
@@ -124,8 +144,11 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
     Canvas(Modifier.fillMaxWidth().height(320.dp)
         .testTag("map-preview-canvas")
         .semantics{stateDescription="Zoom ${view.scale}; offset ${view.x}, ${view.y}"; contentDescription=if (synthetic) "Synthetic map with walls, door, exit, two routes, assembly point and equipment." else "Map ${doc.name}, ${doc.elements.size} elements."}
-        .pointerInput(doc.workspaceId, doc.id, drawingActive, tool, snap){
-            if(drawingActive) detectTapGestures { tap ->
+        .pointerInput(doc.workspaceId, doc.id, drawingActive, tool, snap, selecting){
+            if(selecting) detectTapGestures { tap ->
+                val point=WallPlacement.point(view,tap.x.toDouble()/density,tap.y.toDouble()/density,false)
+                selectedId=point?.let { MapHitTest.nearest(currentDoc,it,16.0/view.scale)?.id }
+            } else if(drawingActive) detectTapGestures { tap ->
                 val change = currentChange
                 if (change != null) {
                     val point = WallPlacement.point(view,tap.x.toDouble()/density,tap.y.toDouble()/density,snap)
@@ -197,6 +220,11 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
                         else->{drawLine(color,Offset(p.x-radius,p.y),Offset(p.x+radius,p.y),3f*density);drawLine(color,Offset(p.x,p.y-radius),Offset(p.x,p.y+radius),3f*density)}
                     }
                 }
+            }
+            if(selecting) selectedElement?.let { e ->
+                val highlight=Color(0xFF245D91)
+                e.points.zipWithNext().forEach { (a,b)->drawLine(highlight,pos(a),pos(b),strokeWidth=6f*density,alpha=0.45f) }
+                e.points.forEach { drawCircle(highlight,5f*density,pos(it)) }
             }
             if (drawingActive && routeTool) {
                 val color=if(tool==MapKind.PRIMARY_ROUTE) Color(0xFF176A42) else Color(0xFF946100)
