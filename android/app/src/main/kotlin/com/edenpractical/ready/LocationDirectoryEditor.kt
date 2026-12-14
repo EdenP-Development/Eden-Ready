@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.edenpractical.ready.core.*
 
@@ -13,6 +14,9 @@ fun LocationDirectoryEditor(book:WorkspaceBook,workspaceId:String,directory:Loca
     var selectedId by remember(workspaceId){mutableStateOf<String?>(null)}
     val selected=selectedId?.let {directory.find(workspaceId,it)}
     val items=directory.forWorkspace(workspaceId)
+    val context=LocalContext.current
+    var mapMessage by remember(workspaceId){mutableStateOf("")}
+    if(mapMessage.isNotEmpty()) Text(mapMessage)
     Text("Saved geographic locations",style=MaterialTheme.typography.titleLarge)
     Text(if(persistent) "Stored locally. Locations are user supplied, not verified." else "Temporary locations — not saved when the app closes.")
     if(items.isEmpty()) Text("No geographic locations in this workspace.")
@@ -23,6 +27,13 @@ fun LocationDirectoryEditor(book:WorkspaceBook,workspaceId:String,directory:Loca
                 Text(location.category.name.lowercase().replaceFirstChar {it.uppercase()})
                 if(location.address.isNotBlank()) Text(location.address)
                 location.coordinates?.let {Text("${it.latitude}, ${it.longitude}")}
+                TextButton(onClick={
+                    mapMessage=when(openSavedLocation(context,location)) {
+                        MapLaunchResult.OPENED -> ""
+                        MapLaunchResult.NO_LOCATION -> "Add an address or coordinate pair first."
+                        MapLaunchResult.UNAVAILABLE -> "No compatible map app available. Your saved location remains accessible here."
+                    }
+                },enabled=location.canOpenMap){Text("Open in Maps")}
                 TextButton(onClick={selectedId=location.id},enabled=writable){Text("Edit location")}
             }
         }
