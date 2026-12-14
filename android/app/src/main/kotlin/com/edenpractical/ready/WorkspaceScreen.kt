@@ -83,7 +83,7 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                                 save(maps.replace(selected.id,next.current)) { histories[drawing.id]=next }
                             }) {Text("Redo")}
                         }
-                        MapStudioCanvas(drawing, persistent = persistedMaps != null, onChange = if (editable) { updated ->
+                        MapStudioCanvas(drawing, persistent = persistedMaps != null, saving = busy, onChange = if (editable) { updated ->
                             val latest = maps.selected(selected.id)
                             if(latest != null && latest.id == updated.id && latest.workspaceId == updated.workspaceId) {
                                 val nextHistory=(histories[updated.id] ?: MapEditHistory(latest)).record(latest).record(updated)
