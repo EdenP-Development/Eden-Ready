@@ -29,6 +29,8 @@ def tap_node(text, scroll=False):
     shell("input","tap",str((bounds[0]+bounds[2])//2),str((bounds[1]+bounds[3])//2))
 def map_record():
     return adb("exec-out","run-as",PACKAGE,"cat","files/maps.record")
+def plan_record():
+    return adb("exec-out","run-as",PACKAGE,"cat","files/plans.record")
 def launch():
     shell("am","start","-W","-n",ACTIVITY)
 def record():
@@ -94,6 +96,44 @@ try:
     node("Map RestartMap, 1 elements.",scroll=True)
     assert map_record()==saved
     assert record()==expected
+    # Create and edit a real plan using the same installed application.
+    for suffix in ("",".bak",".new"):
+        result=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e","files/plans.record"+suffix],capture_output=True,timeout=30)
+        if result.returncode!=1 or result.stderr.strip(): raise RuntimeError("Existing plan record; refusing fixture")
+    # Restart first to reset scroll position without clearing any records.
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Plans")
+    tap_node("New plan title")
+    shell("input","text","RestartPlan")
+    shell("input","keyevent","4")
+    tap_node("Create plan")
+    node("Plan saved")
+    tap_node("Hazard or situation",scroll=True)
+    shell("input","text","SyntheticWeather")
+    shell("input","keyevent","4")
+    tap_node("Save plan details",scroll=True)
+    deadline=time.monotonic()+25
+    hazard=base64.urlsafe_b64encode(b"SyntheticWeather").rstrip(b"=")
+    while time.monotonic()<deadline:
+        saved_plan=plan_record()
+        if hazard in saved_plan: break
+        time.sleep(.25)
+    assert saved_plan.startswith(b"eden-local\n1\nplans-v1\n")
+    assert wid.encode() in saved_plan
+    assert base64.urlsafe_b64encode(b"RestartPlan").rstrip(b"=") in saved_plan
+    assert hazard in saved_plan
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Plans")
+    node("RestartPlan · Selected plan")
+    node("SyntheticWeather",scroll=True)
+    assert plan_record()==saved_plan
+    assert map_record()==saved
+    assert record()==expected
+    print("PLAN_COLD_RESTART PASS: UI-created and edited plan reopened after real process stop; exact plan, map and workspace bytes retained",flush=True)
     print("MAP_COLD_RESTART PASS: UI-created map with exit geometry reopened after real process stop; exact bytes retained",flush=True)
     print("COLD_RESTART PASS: seeded synthetic workspace reopened after real process stop; exact bytes retained",flush=True)
 finally:
