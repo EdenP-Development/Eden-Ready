@@ -18,7 +18,16 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                     onCreate: (String, WorkspaceCategory) -> Unit, onSelect: (String) -> Unit, persistedMaps: MapCatalog? = null,
                     onSaveMaps: ((MapCatalog, (Boolean) -> Unit) -> Unit)? = null,
                     mapAvailable:Boolean=true, persistedPlans:PlanCatalog?=null, planAvailable:Boolean=true,
-                    onSavePlans: ((PlanCatalog, (Boolean)->Unit)->Unit)?=null) {
+                    onSavePlans: ((PlanCatalog, (Boolean)->Unit)->Unit)?=null,
+                    persistedLocations:LocationDirectory?=null,locationAvailable:Boolean=true,
+                    onSaveLocations: ((LocationDirectory,(Boolean)->Unit)->Unit)?=null) {
+    var sessionLocations by remember {mutableStateOf(LocationDirectory())}
+    val locations=persistedLocations ?: sessionLocations
+    var geographic by rememberSaveable {mutableStateOf(false)}
+    fun saveLocation(next:LocationDirectory,confirmed:()->Unit) {
+        if(onSaveLocations==null){sessionLocations=next;confirmed()}
+        else onSaveLocations(next){if(it)confirmed()}
+    }
     var sessionPlans by remember { mutableStateOf(PlanCatalog()) }
     val plans=persistedPlans ?: sessionPlans
     fun savePlan(next:PlanCatalog,confirmed:()->Unit) {
@@ -75,7 +84,16 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
             } else {
                 Text(page,style=MaterialTheme.typography.titleLarge)
                 Text(selected?.name ?: "Select a workspace from Home.")
-                if(page=="Plans" && selected!=null) {
+                if(page=="Maps" && selected!=null) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick={geographic=false},enabled=geographic){Text("Map Studio")}
+                        OutlinedButton(onClick={geographic=true},enabled=!geographic){Text("Saved locations")}
+                    }
+                }
+                if(page=="Maps" && selected!=null && geographic) {
+                    if(!locationAvailable) Text("Location record unavailable. Original preserved; editing disabled.")
+                    else LocationDirectoryEditor(book,selected.id,locations,writable && !busy,persistedLocations!=null,::saveLocation)
+                } else if(page=="Plans" && selected!=null) {
                     if(!planAvailable) Text("Plan record unavailable. Original preserved; editing disabled.")
                     else WorkspacePlanEditor(book,selected.id,plans,writable && !busy,persistedPlans!=null,::savePlan)
                 } else if(page=="Maps" && selected!=null && !mapAvailable) {
