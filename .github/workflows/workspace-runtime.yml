@@ -1,9 +1,9 @@
-name: ER-03F workspace runtime
+name: Eden Ready workspace and Map Studio runtime
 on:
   workflow_dispatch:
   push:
     branches: ['feat/er03-workspaces', 'feat/er04-map-domain']
-    paths: ['.github/workflows/workspace-runtime.yml']
+    paths: ['.github/workflows/workspace-runtime.yml', 'android/**']
 permissions:
   contents: read
 jobs:
