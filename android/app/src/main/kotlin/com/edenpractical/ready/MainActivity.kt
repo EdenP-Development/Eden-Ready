@@ -15,12 +15,18 @@ import java.util.concurrent.Executors
 private object WorkspaceOwner {
     val worker=Executors.newSingleThreadExecutor()
     private var store: LocalStore<WorkspaceBook>?=null
+    private var mapStore: LocalStore<MapCatalog>?=null
+    fun maps(dir: File): LocalStore<MapCatalog> = mapStore ?: LocalStore(
+        AtomicRecordBackend(File(dir,"maps.record")),1,MapCatalogCodec,{MapCatalog()},{true},1048576
+    ).also {mapStore=it}
     fun get(dir: File): LocalStore<WorkspaceBook> = store ?: LocalStore(
         AtomicRecordBackend(File(dir,"workspaces.record")),1,WorkspaceCodec,
         {WorkspaceBook()},{it.valid()}).also {store=it}
 }
 class MainActivity : ComponentActivity() {
     private var book by mutableStateOf(WorkspaceBook())
+    private var maps by mutableStateOf(MapCatalog())
+    private var mapWritable by mutableStateOf(false)
     private var busy by mutableStateOf(true)
     private var writable by mutableStateOf(false)
     private var active by mutableStateOf(false)
@@ -36,11 +42,14 @@ class MainActivity : ComponentActivity() {
         val dir=filesDir
         WorkspaceOwner.worker.execute {
             val result=WorkspaceOwner.get(dir).read()
+            val loadedMaps=WorkspaceOwner.maps(dir).read()
             main.post { if(!isDestroyed){
                 writable=result.status in setOf(ReadStatus.EMPTY,ReadStatus.OK)
                 if(writable) book=result.value
+                mapWritable=loadedMaps.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) && loadedMaps.value.documents.all { d -> result.value.entries.any { it.id==d.workspaceId } }
+                if(mapWritable) maps=loadedMaps.value
                 busy=false
-                status=if(writable) "Workspaces ready" else "Workspace record unavailable. Original preserved; editing disabled."
+                status=if(writable && !mapWritable) "Map record unavailable. Original preserved; editing disabled." else if(writable) "Workspaces ready" else "Workspace record unavailable. Original preserved; editing disabled."
             } }
         }
     }
@@ -62,12 +71,39 @@ class MainActivity : ComponentActivity() {
             } }
         }
     }
+    private fun saveMaps(next:MapCatalog, confirmed:(Boolean)->Unit){
+        if(busy||!writable||!mapWritable||!active){confirmed(false);return}
+        val expected=maps
+        busy=true;status="Saving map"
+        val dir=filesDir
+        WorkspaceOwner.worker.execute {
+            val store=WorkspaceOwner.maps(dir)
+            val before=store.read()
+            val workspaces=WorkspaceOwner.get(dir).read()
+            val valid=before.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) &&
+                MapCatalogCodec.same(expected,before.value) &&
+                workspaces.status==ReadStatus.OK &&
+                next.documents.all { d -> workspaces.value.entries.any { it.id==d.workspaceId } }
+            val result=if(valid) store.write(next) else WriteStatus.BLOCKED
+            val after=store.read()
+            val ok=result==WriteStatus.OK && after.status==ReadStatus.OK && MapCatalogCodec.same(next,after.value)
+            main.post { if(!isDestroyed){
+                val readable=after.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) &&
+                    after.value.documents.all { d -> book.entries.any { it.id==d.workspaceId } }
+                if(readable) maps=after.value
+                mapWritable=readable && (ok || result==WriteStatus.INVALID)
+                busy=false
+                status=if(ok) "Map saved" else "Map change not confirmed. Original record preserved where recoverable."
+                confirmed(ok)
+            } }
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);enableEdgeToEdge();load()
         setContent { MaterialTheme {
-            WorkspaceScreen(book,busy,writable&&active,status,
+            WorkspaceScreen(book,busy,writable&&active&&mapWritable,status,
                 onCreate={name,category->change {it.add(name,category)}},
-                onSelect={id->change {it.select(id)}})
+                onSelect={id->change {it.select(id)}},persistedMaps=maps,onSaveMaps={next,confirmed->saveMaps(next,confirmed)})
         } }
     }
 }
