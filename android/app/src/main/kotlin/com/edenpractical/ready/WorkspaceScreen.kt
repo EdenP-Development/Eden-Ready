@@ -80,8 +80,7 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                             }) {Text("Undo")}
                             OutlinedButton(enabled=editable && history.canRedo,onClick={
                                 val next=history.redo()
-                                histories[drawing.id]=next
-                                maps=maps.replace(selected.id,next.current)
+                                save(maps.replace(selected.id,next.current)) { histories[drawing.id]=next }
                             }) {Text("Redo")}
                         }
                         MapStudioCanvas(drawing, persistent = persistedMaps != null, onChange = if (editable) { updated ->
