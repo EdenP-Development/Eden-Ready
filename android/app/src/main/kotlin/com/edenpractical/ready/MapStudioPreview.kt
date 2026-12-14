@@ -44,37 +44,43 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
     var tool by remember(doc.id, doc.workspaceId) { mutableStateOf<MapKind?>(null) }
     var snap by remember(doc.id, doc.workspaceId) { mutableStateOf(true) }
     var start by remember(doc.id, doc.workspaceId) { mutableStateOf<MapPoint?>(null) }
+    var waypoints by remember(doc.id, doc.workspaceId) { mutableStateOf<List<MapPoint>>(emptyList()) }
     var notice by remember(doc.id, doc.workspaceId) { mutableStateOf("") }
     var markerLabel by remember(doc.id, doc.workspaceId, tool) { mutableStateOf("") }
     val currentLabel by rememberUpdatedState(markerLabel)
     val currentDoc by rememberUpdatedState(doc)
     val currentChange by rememberUpdatedState(onChange)
     val drawingActive = tool != null && onChange != null && !synthetic
-    val toolName = when(tool) { MapKind.DOOR -> "door"; MapKind.EXIT -> "exit"; MapKind.RALLY -> "assembly point"; MapKind.EQUIPMENT -> "equipment"; else -> "wall" }
+    val toolName = when(tool) { MapKind.DOOR -> "door"; MapKind.EXIT -> "exit"; MapKind.RALLY -> "assembly point"; MapKind.EQUIPMENT -> "equipment"; MapKind.PRIMARY_ROUTE -> "primary route"; MapKind.ALTERNATE_ROUTE -> "alternate route"; else -> "wall" }
     val markerTool = tool in setOf(MapKind.EXIT, MapKind.RALLY, MapKind.EQUIPMENT)
-    LaunchedEffect(drawingActive) { if (!drawingActive) { start = null; tool = null } }
+    val routeTool = tool == MapKind.PRIMARY_ROUTE || tool == MapKind.ALTERNATE_ROUTE
+    LaunchedEffect(drawingActive) { if (!drawingActive) { start = null; waypoints = emptyList(); tool = null } }
     Text(if (synthetic) "Map Studio — synthetic preview" else "Drawing: ${doc.name}",style=MaterialTheme.typography.titleLarge)
     Text(if (synthetic) "Illustrative geometry only. No map saving or route validation." else "Temporary drawing. Abstract units, not a validated evacuation plan.")
     if (doc.elements.isEmpty()) Text("Blank map")
     if (!synthetic && onChange != null) {
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            FilterChip(selected=!drawingActive,onClick={tool=null;start=null;notice=""},label={Text("Navigate")})
-            FilterChip(selected=tool==MapKind.WALL,onClick={tool=MapKind.WALL;start=null;notice=""},label={Text("Draw wall")})
+            FilterChip(selected=!drawingActive,onClick={tool=null;start=null;waypoints=emptyList();notice=""},label={Text("Navigate")})
+            FilterChip(selected=tool==MapKind.WALL,onClick={tool=MapKind.WALL;start=null;waypoints=emptyList();notice=""},label={Text("Draw wall")})
         }
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            FilterChip(selected=tool==MapKind.DOOR,onClick={tool=MapKind.DOOR;start=null;notice=""},label={Text("Draw door")})
-            FilterChip(selected=tool==MapKind.EXIT,onClick={tool=MapKind.EXIT;start=null;notice=""},label={Text("Place exit")})
+            FilterChip(selected=tool==MapKind.DOOR,onClick={tool=MapKind.DOOR;start=null;waypoints=emptyList();notice=""},label={Text("Draw door")})
+            FilterChip(selected=tool==MapKind.EXIT,onClick={tool=MapKind.EXIT;start=null;waypoints=emptyList();notice=""},label={Text("Place exit")})
         }
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            FilterChip(selected=tool==MapKind.RALLY,onClick={tool=MapKind.RALLY;start=null;notice=""},label={Text("Assembly point")})
-            FilterChip(selected=tool==MapKind.EQUIPMENT,onClick={tool=MapKind.EQUIPMENT;start=null;notice=""},label={Text("Equipment")})
+            FilterChip(selected=tool==MapKind.RALLY,onClick={tool=MapKind.RALLY;start=null;waypoints=emptyList();notice=""},label={Text("Assembly point")})
+            FilterChip(selected=tool==MapKind.EQUIPMENT,onClick={tool=MapKind.EQUIPMENT;start=null;waypoints=emptyList();notice=""},label={Text("Equipment")})
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            FilterChip(selected=tool==MapKind.PRIMARY_ROUTE,onClick={tool=MapKind.PRIMARY_ROUTE;start=null;waypoints=emptyList();notice=""},label={Text("Primary route")})
+            FilterChip(selected=tool==MapKind.ALTERNATE_ROUTE,onClick={tool=MapKind.ALTERNATE_ROUTE;start=null;waypoints=emptyList();notice=""},label={Text("Alternate route")})
         }
         if (drawingActive) {
             Row {
-                Checkbox(checked=snap,onCheckedChange={snap=it;start=null;notice=""})
+                Checkbox(checked=snap,onCheckedChange={snap=it;start=null;waypoints=emptyList();notice=""})
                 Text("Snap to grid",modifier=Modifier.padding(top=12.dp))
             }
-            Text(if(markerTool) "Tap to place a $toolName marker." else if(start==null) "Tap the first $toolName endpoint." else "Tap the second $toolName endpoint.")
+            Text(if(routeTool) "Tap route waypoints in travel order. ${waypoints.size} points." else if(markerTool) "Tap to place a $toolName marker." else if(start==null) "Tap the first $toolName endpoint." else "Tap the second $toolName endpoint.")
             if (tool == MapKind.DOOR || tool == MapKind.EXIT) Text("Drawing symbols only; openings and exit usability are not verified.")
             if (tool == MapKind.RALLY || tool == MapKind.EQUIPMENT) {
                 OutlinedTextField(value=markerLabel,onValueChange={ if(it.length<=100 && it.none { ch -> ch.isISOControl() }) markerLabel=it },label={Text("Marker label (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -88,7 +94,17 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
                 }
                 Text("User-placed markers; locations and suitability are not verified.")
             }
-            OutlinedButton(onClick={start=null;notice="Placement cancelled"},enabled=start!=null){Text("Cancel $toolName")}
+            if (routeTool) {
+                Text("User-authored route; verify actual passage and safety independently.")
+                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Button(enabled=waypoints.size>=2,onClick={
+                        val next=RoutePlacement.complete(currentDoc,tool ?: MapKind.PRIMARY_ROUTE,waypoints)
+                        if(next==null) notice="Cannot add route" else { currentChange?.invoke(next);waypoints=emptyList();notice="Route added" }
+                    }) { Text("Finish route") }
+                    OutlinedButton(enabled=waypoints.isNotEmpty(),onClick={waypoints=waypoints.dropLast(1);notice=""}) {Text("Remove point")}
+                }
+            }
+            OutlinedButton(onClick={start=null;waypoints=emptyList();notice="Placement cancelled"},enabled=start!=null || waypoints.isNotEmpty()){Text("Cancel $toolName")}
             if(notice.isNotEmpty()) Text(notice)
         }
     }
@@ -116,6 +132,10 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
                     val first = start
                     when {
                         point == null -> notice = "Point outside drawing bounds"
+                        routeTool -> {
+                            val next=RoutePlacement.append(waypoints,point)
+                            if(next==null) notice="Choose a different point; maximum 100 points" else {waypoints=next;notice=""}
+                        }
                         markerTool -> {
                             val kind = tool ?: MapKind.EXIT
                             val label = if(kind == MapKind.EXIT) "" else currentLabel
@@ -161,6 +181,14 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
                         else->null
                     }
                     e.points.zipWithNext().forEach{(a,b)->drawLine(color,pos(a),pos(b),strokeWidth=(if(e.kind==MapKind.WALL)4f else 2f)*density,pathEffect=dash)}
+                    if(e.kind==MapKind.PRIMARY_ROUTE || e.kind==MapKind.ALTERNATE_ROUTE){
+                        val end=pos(e.points.last()); val delta=end-pos(e.points[e.points.lastIndex-1]); val length=delta.getDistance()
+                        if(length>=10f*density){
+                            val unit=delta/length; val side=Offset(-unit.y,unit.x); val base=end-unit*(8f*density)
+                            drawLine(color,end,base+side*(4f*density),2f*density)
+                            drawLine(color,end,base-side*(4f*density),2f*density)
+                        }
+                    }
                 }else{
                     val p=pos(e.points.first());val radius=7f*density
                     when(e.kind){
@@ -169,6 +197,11 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
                         else->{drawLine(color,Offset(p.x-radius,p.y),Offset(p.x+radius,p.y),3f*density);drawLine(color,Offset(p.x,p.y-radius),Offset(p.x,p.y+radius),3f*density)}
                     }
                 }
+            }
+            if (drawingActive && routeTool) {
+                val color=if(tool==MapKind.PRIMARY_ROUTE) Color(0xFF176A42) else Color(0xFF946100)
+                waypoints.zipWithNext().forEach { (a,b)->drawLine(color,pos(a),pos(b),strokeWidth=2f*density) }
+                waypoints.forEach { drawCircle(color,4f*density,pos(it)) }
             }
             if (drawingActive) start?.let { drawCircle(Color(0xFF176A42),6f*density,pos(it)) }
         }
