@@ -82,3 +82,6 @@ Exact prior head fbfce57e run 49335235774/job 151815122417 logs: 43 core and nin
 
 ## ER-04C selected map integration — 2026-12-14
 PR #7 commits 7bcb596c and a56ef5e0 extract document-driven canvas and render selected workspace map; blank maps start empty, viewport keyed by workspace and document identity, synthetic fixture retained for prior tests. db74d398 adds integrated Compose create/rename/workspace switching regression; workflow requires 10 emulator tests and retains 43 core. New head verification pending. Prior catalog UI run 49337176526 passed build/core step and was executing emulator at lookup. No geometry editing, map persistence, route certification or signed distribution. Next verify latest CI, correct any test assumptions, then ER-04D wall drawing. Hub milestone sync pending.
+
+## ER-04C verification interruption — 2026-12-14
+Head 13e64476 run 49337695126/job 151823948977 passed 43 core tests and build/lint. Emulator task failed resolving existing UTP transitive dependencies (auto-service 1.1.1, dagger 2.48 and others) due to Maven Central HTTP 429 before application assertions. Separate PR build 49337712400 passed. Apply hub LL-042: bounded exact-source retry, no dependency changes or retry storm. Integrated map UI acceptance remains open; hold wall tool integration until runtime evidence. No signing changes.
