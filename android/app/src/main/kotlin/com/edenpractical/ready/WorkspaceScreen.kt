@@ -63,7 +63,9 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                 if(page=="Maps" && selected!=null) {
                     WorkspaceMapCatalog(book, selected.id, maps, writable && !busy) { maps = it }
                     val drawing = maps.selected(selected.id)
-                    if (drawing != null) MapStudioCanvas(drawing)
+                    if (drawing != null) MapStudioCanvas(drawing, onChange = if (writable && !busy) { updated ->
+                        maps = maps.replace(selected.id, updated)
+                    } else null)
                     else Text("Create a map to open the drawing canvas.")
                 }
                 else Text("This module is planned and is not yet available.")
