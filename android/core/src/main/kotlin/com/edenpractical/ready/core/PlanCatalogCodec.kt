@@ -23,6 +23,11 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
                 append("\nC|").append(c.id).append('|').append(enc(c.name)).append('|')
                     .append(enc(c.role)).append('|').append(enc(c.phone)).append('|')
                     .append(enc(c.responsibility)).append('|').append(enc(c.backup)).append('|').append(enc(c.notes))
+            if(p.assembly!=PlanAssembly()) {
+                val a=p.assembly
+                append("\nG|").append(enc(a.primary)).append('|').append(enc(a.alternate))
+                    .append('|').append(enc(a.coordinator)).append('|').append(enc(a.procedure))
+            }
         }
         for((w,p) in value.selections.toSortedMap())
             append("\nS|").append(w).append('|').append(p)
@@ -36,14 +41,16 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
         var header:List<String>?=null
         var arrangements=mutableListOf<PlanArrangement>()
         var contacts=mutableListOf<PlanContact>()
+        var assembly:PlanAssembly?=null
         var selecting=false
         fun flush() {
             val h=header ?: return
-            plans.add(EmergencyPlan(h[1],h[2],dec(h[3]),dec(h[4]),dec(h[5]),arrangements,contacts))
+            plans.add(EmergencyPlan(h[1],h[2],dec(h[3]),dec(h[4]),dec(h[5]),arrangements,contacts,assembly ?: PlanAssembly()))
             require(plans.size<=200)
             header=null
             arrangements=mutableListOf()
             contacts=mutableListOf()
+            assembly=null
         }
         for(line in lines.drop(1)) {
             val f=line.split('|')
@@ -56,6 +63,10 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
                 "C" -> {
                     require(!selecting && header!=null && f.size==8 && contacts.size<100)
                     contacts.add(PlanContact(f[1],dec(f[2]),dec(f[3]),dec(f[4]),dec(f[5]),dec(f[6]),dec(f[7])))
+                }
+                "G" -> {
+                    require(!selecting && header!=null && f.size==5 && assembly==null)
+                    assembly=PlanAssembly(dec(f[1]),dec(f[2]),dec(f[3]),dec(f[4]))
                 }
                 "S" -> {
                     require(f.size==3); flush(); selecting=true
