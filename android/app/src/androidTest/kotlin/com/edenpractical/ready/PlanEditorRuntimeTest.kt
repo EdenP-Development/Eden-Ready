@@ -176,4 +176,45 @@ class PlanEditorRuntimeTest {
             assertEquals("Synthetic fallback",stored.selected(w)!!.arrangements.single().instructions)
         }
     }
+
+    @Test fun assemblyDetailsSaveRetryAndReopen() {
+        val book=WorkspaceBook().add("Synthetic residence",WorkspaceCategory.RESIDENCE)
+        val w=book.selectedId!!
+        val initial=PlanCatalog().create(book,w,"Synthetic assembly")
+        var stored=initial.replace(w,initial.selected(w)!!.addContact("Synthetic contact"))
+        var fail=false
+        compose.setContent {
+            var catalog by remember {mutableStateOf(stored)}
+            MaterialTheme {
+                WorkspaceScreen(book,false,true,"Synthetic test",{_,_->},{},
+                    persistedPlans=catalog,onSavePlans={next,confirmed->
+                        if(fail) confirmed(false)
+                        else {
+                            stored=PlanCatalogCodec.decode(PlanCatalogCodec.encode(next))
+                            catalog=stored
+                            confirmed(true)
+                        }
+                    })
+            }
+        }
+        fun press(s:String)=compose.onNodeWithText(s).performScrollTo().performClick()
+        fun enter(s:String,v:String)=compose.onNodeWithText(s).performScrollTo().performTextReplacement(v)
+        compose.onNodeWithText("Plans").performClick()
+        enter("Primary assembly location","Synthetic primary")
+        enter("Alternate assembly location","Synthetic alternate")
+        enter("Accountability coordinator","Synthetic coordinator")
+        enter("Accountability procedure","Synthetic procedure")
+        compose.runOnIdle {fail=true}
+        press("Save assembly details")
+        compose.runOnIdle {assertEquals(PlanAssembly(),stored.selected(w)!!.assembly);fail=false}
+        press("Save assembly details")
+        compose.runOnIdle {
+            assertEquals(PlanAssembly("Synthetic primary","Synthetic alternate","Synthetic coordinator","Synthetic procedure"),stored.selected(w)!!.assembly)
+            assertEquals("Synthetic contact",stored.selected(w)!!.contacts.single().name)
+        }
+        compose.onNodeWithText("Home").performClick()
+        compose.onNodeWithText("Plans").performClick()
+        compose.onNodeWithText("Synthetic primary").performScrollTo().assertExists()
+        compose.onNodeWithText("Synthetic procedure").performScrollTo().assertExists()
+    }
 }
