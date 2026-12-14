@@ -116,4 +116,64 @@ class PlanEditorRuntimeTest {
         compose.onNodeWithText("Revised primary").performScrollTo().assertExists()
         compose.onNodeWithText("Synthetic Emergency").performScrollTo().assertExists()
     }
+
+    @Test fun contactEditingRetryAndConfirmedRemoval() {
+        val book=WorkspaceBook().add("Synthetic residence",WorkspaceCategory.RESIDENCE)
+        val w=book.selectedId!!
+        val initial=PlanCatalog().create(book,w,"Synthetic contacts")
+        var stored=initial.replace(w,initial.selected(w)!!.arrange(ContingencyTier.PRIMARY,"Synthetic fallback"))
+        var fail=false
+        compose.setContent {
+            var catalog by remember {mutableStateOf(stored)}
+            MaterialTheme {
+                WorkspaceScreen(book,false,true,"Synthetic test",{_,_->},{},
+                    persistedPlans=catalog,onSavePlans={next,confirmed->
+                        if(fail) confirmed(false)
+                        else {
+                            stored=PlanCatalogCodec.decode(PlanCatalogCodec.encode(next))
+                            catalog=stored
+                            confirmed(true)
+                        }
+                    })
+            }
+        }
+        fun press(s:String)=compose.onNodeWithText(s).performScrollTo().performClick()
+        fun enter(s:String,v:String)=compose.onNodeWithText(s).performScrollTo().performTextReplacement(v)
+        compose.onNodeWithText("Plans").performClick()
+        enter("New contact name","Synthetic coordinator")
+        press("Add contact")
+        enter("Role or relationship","Coordinator")
+        enter("Contact phone","555-0100")
+        enter("Assigned responsibility","Synthetic duty")
+        enter("Backup person","Synthetic backup")
+        enter("Contact notes","Synthetic notes")
+        compose.runOnIdle {fail=true}
+        press("Save contact")
+        compose.runOnIdle {
+            assertEquals("",stored.selected(w)!!.contacts.single().responsibility)
+            fail=false
+        }
+        press("Save contact")
+        compose.runOnIdle {
+            val contact=stored.selected(w)!!.contacts.single()
+            assertEquals("Coordinator",contact.role)
+            assertEquals("555-0100",contact.phone)
+            assertEquals("Synthetic duty",contact.responsibility)
+            assertEquals("Synthetic backup",contact.backup)
+            assertEquals("Synthetic notes",contact.notes)
+        }
+        compose.onNodeWithText("Home").performClick()
+        compose.onNodeWithText("Plans").performClick()
+        press("Edit contact")
+        compose.onNodeWithText("555-0100").performScrollTo().assertExists()
+        press("Remove contact")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle {assertEquals(1,stored.selected(w)!!.contacts.size)}
+        press("Remove contact")
+        compose.onNodeWithText("Remove",substring=false).performClick()
+        compose.runOnIdle {
+            assertTrue(stored.selected(w)!!.contacts.isEmpty())
+            assertEquals("Synthetic fallback",stored.selected(w)!!.arrangements.single().instructions)
+        }
+    }
 }
