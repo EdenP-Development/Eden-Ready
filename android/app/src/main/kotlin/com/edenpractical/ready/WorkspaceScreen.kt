@@ -15,8 +15,14 @@ private fun WorkspaceCategory.displayName() = name.lowercase().replaceFirstChar 
 
 @Composable
 fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, status: String,
-                    onCreate: (String, WorkspaceCategory) -> Unit, onSelect: (String) -> Unit) {
-    var maps by remember { mutableStateOf(MapCatalog()) }
+                    onCreate: (String, WorkspaceCategory) -> Unit, onSelect: (String) -> Unit, persistedMaps: MapCatalog? = null,
+                    onSaveMaps: ((MapCatalog, (Boolean) -> Unit) -> Unit)? = null) {
+    var sessionMaps by remember { mutableStateOf(MapCatalog()) }
+    val maps = persistedMaps ?: sessionMaps
+    fun save(next: MapCatalog, confirmed: () -> Unit = {}) {
+        if (onSaveMaps == null) { sessionMaps=next; confirmed() }
+        else onSaveMaps(next) { ok -> if(ok) confirmed() }
+    }
     val histories = remember { mutableStateMapOf<String, MapEditHistory>() }
     var page by rememberSaveable { mutableStateOf("Home") }
     var name by rememberSaveable { mutableStateOf("") }
@@ -62,7 +68,7 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                 Text(page,style=MaterialTheme.typography.titleLarge)
                 Text(selected?.name ?: "Select a workspace from Home.")
                 if(page=="Maps" && selected!=null) {
-                    WorkspaceMapCatalog(book, selected.id, maps, writable && !busy) { maps = it }
+                    WorkspaceMapCatalog(book, selected.id, maps, writable && !busy, persistedMaps != null) { save(it) }
                     val drawing = maps.selected(selected.id)
                     if (drawing != null) {
                         val history = (histories[drawing.id] ?: MapEditHistory(drawing)).record(drawing)
@@ -70,8 +76,7 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             OutlinedButton(enabled=editable && history.canUndo,onClick={
                                 val next=history.undo()
-                                histories[drawing.id]=next
-                                maps=maps.replace(selected.id,next.current)
+                                save(maps.replace(selected.id,next.current)) { histories[drawing.id]=next }
                             }) {Text("Undo")}
                             OutlinedButton(enabled=editable && history.canRedo,onClick={
                                 val next=history.redo()
@@ -79,11 +84,11 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                                 maps=maps.replace(selected.id,next.current)
                             }) {Text("Redo")}
                         }
-                        MapStudioCanvas(drawing, onChange = if (editable) { updated ->
+                        MapStudioCanvas(drawing, persistent = persistedMaps != null, onChange = if (editable) { updated ->
                             val latest = maps.selected(selected.id)
                             if(latest != null && latest.id == updated.id && latest.workspaceId == updated.workspaceId) {
-                                histories[updated.id]=(histories[updated.id] ?: MapEditHistory(latest)).record(latest).record(updated)
-                                maps=maps.replace(selected.id,updated)
+                                val nextHistory=(histories[updated.id] ?: MapEditHistory(latest)).record(latest).record(updated)
+                                save(maps.replace(selected.id,updated)) { histories[updated.id]=nextHistory }
                             }
                         } else null)
                     }
@@ -98,13 +103,13 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
 
 @Composable
 private fun WorkspaceMapCatalog(book: WorkspaceBook, workspaceId: String, catalog: MapCatalog,
-                                writable: Boolean, onChange: (MapCatalog) -> Unit) {
+                                writable: Boolean, persistent: Boolean, onChange: (MapCatalog) -> Unit) {
     var name by remember(workspaceId) { mutableStateOf("") }
     var rename by remember(workspaceId, catalog.selected(workspaceId)?.id) { mutableStateOf("") }
     val selected = catalog.selected(workspaceId)
     fun valid(value: String) = value.isNotBlank() && value.trim().length <= 80 && value.none { it.isISOControl() }
     Text("Workspace maps", style = MaterialTheme.typography.titleLarge)
-    Text("Temporary session maps — not saved when the app closes.")
+    Text(if(persistent) "Maps stored locally after confirmed saves." else "Temporary session maps — not saved when the app closes.")
     val documents = catalog.forWorkspace(workspaceId)
     if (documents.isEmpty()) Text("No maps in this workspace.")
     documents.forEach { map ->
