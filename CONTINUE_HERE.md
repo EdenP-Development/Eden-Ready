@@ -127,3 +127,5 @@ Exact head 956a29b runtime 49404014006/job 152061186323 passed 63 core/17 emulat
 
 ## ER-05A — emergency plan model and codec
 Draft PR #8 feat/er05-plans from 0443856. Model 87c93c4, tests ed292e8, codec c72b7ff, protected write and roundtrip tests added. CI now requires 69 core/17 emulator. New source unverified. Plan catalog is workspace-scoped, optional PACE, provisional bounds, versioned plans-v1; no actual app storage wiring, UI, map links or response view yet. Next verify exact head, wire separate plans.record with existing LocalStore, then integrate plan editor. Existing signing and map records unchanged. No release.
+
+ER-05B: native plans.record owner 9606b28, module availability separation 85aa8ad, editor e2af6b2, fixture acceptance 69ff427. Required 69 core/19 emulator. Earlier runs 49406147865 and 49406774968/986 in progress at inspection. New tests exercise rejected create retry, serialized details, tab reopen and map availability isolation; no actual plan process restart yet. Next verify exact head, extend cold restart and optional PACE editor. No signing or distribution changes.
