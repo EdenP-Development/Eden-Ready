@@ -84,6 +84,14 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
             Text(if(selectedElement==null) "Tap an element to select it." else "Selected: " + selectedElement.kind.name.lowercase().replace('_',' '))
             if(selectedElement!=null) {
                 val element=selectedElement
+                var editLabel by remember(element.id,element.label) { mutableStateOf(element.label) }
+                var pointIndex by remember(element.id) { mutableStateOf(0) }
+                fun adjust(dx:Double,dy:Double) {
+                    val next=runCatching { currentDoc.movePoint(element.id,pointIndex,dx,dy) }.getOrNull()
+                    if(next!=null) { currentChange?.invoke(next); notice="" } else notice="Point adjustment rejected"
+                }
+                OutlinedTextField(value=editLabel,onValueChange={if(it.length<=100 && it.none { ch->ch.isISOControl() }) editLabel=it},label={Text("Element label")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                OutlinedButton(enabled=editLabel.trim()!=element.label,onClick={currentChange?.invoke(currentDoc.relabel(element.id,editLabel))}) {Text("Apply label")}
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,-10.0,0.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move left")}
                     OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,10.0,0.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move right")}
@@ -92,7 +100,23 @@ fun MapStudioCanvas(doc: MapDocument, synthetic: Boolean = false, onChange: ((Ma
                     OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,-10.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move up")}
                     OutlinedButton(onClick={ val next=runCatching{currentDoc.move(element.id,0.0,10.0)}.getOrNull(); if(next!=null) currentChange?.invoke(next) }){Text("Move down")}
                 }
-                OutlinedButton(onClick={currentChange?.invoke(currentDoc.remove(element.id));selectedId=null}){Text("Delete element")}
+                if(element.points.size>1) {
+                    Text("Geometry point ${pointIndex+1} of ${element.points.size}")
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(enabled=pointIndex>0,onClick={pointIndex--}){Text("Previous point")}
+                        OutlinedButton(enabled=pointIndex<element.points.lastIndex,onClick={pointIndex++}){Text("Next point")}
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(onClick={adjust(-10.0,0.0)}){Text("Point left")}
+                        OutlinedButton(onClick={adjust(10.0,0.0)}){Text("Point right")}
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(onClick={adjust(0.0,-10.0)}){Text("Point up")}
+                        OutlinedButton(onClick={adjust(0.0,10.0)}){Text("Point down")}
+                    }
+                }
+                if(notice.isNotEmpty()) Text(notice)
+                OutlinedButton(onClick={currentChange?.invoke(currentDoc.remove(element.id));selectedId=null;notice=""}){Text("Delete element")}
             }
         }
         if (drawingActive) {
