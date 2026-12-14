@@ -15,6 +15,10 @@ import java.util.concurrent.Executors
 private object WorkspaceOwner {
     val worker=Executors.newSingleThreadExecutor()
     private var store: LocalStore<WorkspaceBook>?=null
+    private var locationStore: LocalStore<LocationDirectory>?=null
+    fun locations(dir: File): LocalStore<LocationDirectory> = locationStore ?: LocalStore(
+        AtomicRecordBackend(File(dir,"locations.record")),1,LocationDirectoryCodec,{LocationDirectory()},{true},1048576
+    ).also {locationStore=it}
     private var planStore: LocalStore<PlanCatalog>?=null
     fun plans(dir: File): LocalStore<PlanCatalog> = planStore ?: LocalStore(
         AtomicRecordBackend(File(dir,"plans.record")),1,PlanCatalogCodec,{PlanCatalog()},{true},1048576
@@ -31,6 +35,8 @@ class MainActivity : ComponentActivity() {
     private var book by mutableStateOf(WorkspaceBook())
     private var maps by mutableStateOf(MapCatalog())
     private var plans by mutableStateOf(PlanCatalog())
+    private var locations by mutableStateOf(LocationDirectory())
+    private var locationWritable by mutableStateOf(false)
     private var planWritable by mutableStateOf(false)
     private var mapWritable by mutableStateOf(false)
     private var busy by mutableStateOf(true)
@@ -50,6 +56,7 @@ class MainActivity : ComponentActivity() {
             val result=WorkspaceOwner.get(dir).read()
             val loadedMaps=WorkspaceOwner.maps(dir).read()
             val loadedPlans=WorkspaceOwner.plans(dir).read()
+            val loadedLocations=WorkspaceOwner.locations(dir).read()
             main.post { if(!isDestroyed){
                 writable=result.status in setOf(ReadStatus.EMPTY,ReadStatus.OK)
                 if(writable) book=result.value
@@ -57,6 +64,9 @@ class MainActivity : ComponentActivity() {
                 if(mapWritable) maps=loadedMaps.value
                 planWritable=writable && loadedPlans.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) && loadedPlans.value.plans.all { p -> book.entries.any { it.id==p.workspaceId } }
                 if(planWritable) plans=loadedPlans.value
+                locationWritable=writable && loadedLocations.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) &&
+                    loadedLocations.value.locations.all { l -> book.entries.any { it.id==l.workspaceId } }
+                if(locationWritable) locations=loadedLocations.value
                 busy=false
                 status=if(!writable) "Workspace record unavailable. Original preserved; editing disabled." else "Workspaces ready"
             } }
@@ -134,6 +144,33 @@ class MainActivity : ComponentActivity() {
             } }
         }
     }
+    private fun saveLocations(next:LocationDirectory, confirmed:(Boolean)->Unit){
+        if(busy||!writable||!locationWritable||!active){confirmed(false);return}
+        val expected=locations
+        busy=true;status="Saving location"
+        val dir=filesDir
+        WorkspaceOwner.worker.execute {
+            val store=WorkspaceOwner.locations(dir)
+            val before=store.read()
+            val workspaces=WorkspaceOwner.get(dir).read()
+            val valid=before.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) &&
+                LocationDirectoryCodec.same(expected,before.value) &&
+                workspaces.status==ReadStatus.OK &&
+                next.locations.all { d -> workspaces.value.entries.any { it.id==d.workspaceId } }
+            val result=if(valid) store.write(next) else WriteStatus.BLOCKED
+            val after=store.read()
+            val ok=result==WriteStatus.OK && after.status==ReadStatus.OK && LocationDirectoryCodec.same(next,after.value)
+            main.post { if(!isDestroyed){
+                val readable=after.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) &&
+                    after.value.locations.all { d -> book.entries.any { it.id==d.workspaceId } }
+                if(readable) locations=after.value
+                locationWritable=readable && (ok || result==WriteStatus.INVALID)
+                busy=false
+                status=if(ok) "Location saved" else "Location change not confirmed. Original record preserved where recoverable."
+                confirmed(ok)
+            } }
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);enableEdgeToEdge();load()
         setContent { MaterialTheme {
@@ -141,7 +178,9 @@ class MainActivity : ComponentActivity() {
                 onCreate={name,category->change {it.add(name,category)}},
                 onSelect={id->change {it.select(id)}},persistedMaps=maps,onSaveMaps={next,confirmed->saveMaps(next,confirmed)},
                 mapAvailable=mapWritable,persistedPlans=plans,planAvailable=planWritable,
-                onSavePlans={next,confirmed->savePlans(next,confirmed)})
+                onSavePlans={next,confirmed->savePlans(next,confirmed)},
+                persistedLocations=locations,locationAvailable=locationWritable,
+                onSaveLocations={next,confirmed->saveLocations(next,confirmed)})
         } }
     }
 }
