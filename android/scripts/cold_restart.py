@@ -10,16 +10,20 @@ def adb(*args):
     return subprocess.check_output(["adb","-s",SERIAL,*args],timeout=40)
 def shell(*args):
     return adb("shell",*args).decode().strip()
-def node(text):
+def node(text, scroll=False):
     deadline=time.monotonic()+25
     while time.monotonic()<deadline:
         shell("uiautomator","dump",XML)
         for n in ET.fromstring(adb("exec-out","cat",XML)).iter("node"):
-            if n.get("text")==text: return n
+            if n.get("text")==text or n.get("content-desc")==text: return n
+        if scroll:
+            dims=shell("wm","size")
+            w,h=map(int,re.findall(r"(\d+)x(\d+)",dims)[-1])
+            shell("input","swipe",str(w//2),str(h*3//4),str(w//2),str(h//3),"400")
         time.sleep(.4)
     raise RuntimeError("UI text not found: "+text)
-def tap_node(text):
-    n=node(text)
+def tap_node(text, scroll=False):
+    n=node(text,scroll)
     bounds=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
     assert len(bounds)==4
     shell("input","tap",str((bounds[0]+bounds[2])//2),str((bounds[1]+bounds[3])//2))
@@ -68,17 +72,29 @@ try:
     tap_node("Create map")
     node("Map saved")
     saved=map_record()
-    assert saved.startswith(b"eden-local\\n1\\nmaps-v1\\n")
+    assert saved.startswith(b"eden-local\n1\nmaps-v1\n")
     assert wid.encode() in saved
     assert base64.urlsafe_b64encode(b"RestartMap").rstrip(b"=") in saved
+    tap_node("Place exit",scroll=True)
+    canvas=node("Map RestartMap, 0 elements.",scroll=True)
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",canvas.get("bounds","")))
+    assert x2>x1 and y2>y1
+    shell("input","tap",str((x1+x2)//2),str((y1+y2)//2))
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        saved=map_record()
+        if b"|EXIT|" in saved: break
+        time.sleep(.25)
+    assert b"|EXIT|" in saved
     stop()
     launch()
     node("Workspaces ready")
     tap_node("Maps")
     node("RestartMap · Selected map")
+    node("Map RestartMap, 1 elements.",scroll=True)
     assert map_record()==saved
     assert record()==expected
-    print("MAP_COLD_RESTART PASS: UI-created map reopened after real process stop; exact bytes retained",flush=True)
+    print("MAP_COLD_RESTART PASS: UI-created map with exit geometry reopened after real process stop; exact bytes retained",flush=True)
     print("COLD_RESTART PASS: seeded synthetic workspace reopened after real process stop; exact bytes retained",flush=True)
 finally:
     shell("am","force-stop",PACKAGE)
