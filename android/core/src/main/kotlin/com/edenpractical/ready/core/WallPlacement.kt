@@ -15,9 +15,15 @@ object WallPlacement {
 
     fun complete(doc: MapDocument, start: MapPoint, end: MapPoint,
                  id: String = UUID.randomUUID().toString()): MapDocument? {
-        if (start == end) return null
+        return place(doc, MapKind.WALL, listOf(start, end), id)
+    }
+
+    /** Independent drawing symbols, not verified openings or traversable exits. */
+    fun place(doc: MapDocument, kind: MapKind, points: List<MapPoint>,
+              id: String = UUID.randomUUID().toString()): MapDocument? {
+        if (kind !in setOf(MapKind.WALL, MapKind.DOOR, MapKind.EXIT)) return null
         return try {
-            doc.add(MapElement(id, MapKind.WALL, listOf(start, end)))
+            doc.add(MapElement(id, kind, points))
         } catch (_: IllegalArgumentException) { null }
     }
 }
