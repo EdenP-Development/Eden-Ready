@@ -31,9 +31,13 @@ data class PlanAssembly(val primary:String="",val alternate:String="",val coordi
         require(planText(procedure,4000))
     }
 }
+/** Stable references; resolution always uses the plan's workspace. */
+data class PlanLinks(val primaryLocationId:String?=null,val alternateLocationId:String?=null,val mapId:String?=null) {
+    init { require(listOfNotNull(primaryLocationId,alternateLocationId,mapId).all(::planId)) }
+}
 class EmergencyPlan(val id:String,val workspaceId:String,val title:String,
                     val hazard:String="",val notes:String="",
-                    arrangements:List<PlanArrangement> = emptyList(),contacts:List<PlanContact> = emptyList(),val assembly:PlanAssembly=PlanAssembly()) {
+                    arrangements:List<PlanArrangement> = emptyList(),contacts:List<PlanContact> = emptyList(),val assembly:PlanAssembly=PlanAssembly(),val links:PlanLinks=PlanLinks()) {
     val arrangements:List<PlanArrangement> = Collections.unmodifiableList(ArrayList(arrangements))
     val contacts:List<PlanContact> = Collections.unmodifiableList(ArrayList(contacts))
     init {
@@ -44,19 +48,27 @@ class EmergencyPlan(val id:String,val workspaceId:String,val title:String,
         require(planText(notes,8000))
         require(this.arrangements.size<=4 && this.arrangements.map { it.tier }.distinct().size==this.arrangements.size)
     }
-    fun edit(title:String,hazard:String,notes:String)=EmergencyPlan(id,workspaceId,title.trim(),hazard.trim(),notes,arrangements,contacts,assembly)
+    fun edit(title:String,hazard:String,notes:String)=EmergencyPlan(id,workspaceId,title.trim(),hazard.trim(),notes,arrangements,contacts,assembly,links)
     fun arrange(tier:ContingencyTier,instructions:String)=EmergencyPlan(id,workspaceId,title,hazard,notes,
-        (arrangements.filterNot { it.tier==tier }+PlanArrangement(tier,instructions)).sortedBy { it.tier.ordinal },contacts,assembly)
-    fun addContact(name:String,id:String=UUID.randomUUID().toString())=EmergencyPlan(this.id,workspaceId,title,hazard,notes,arrangements,contacts+PlanContact(id,name.trim()),assembly)
+        (arrangements.filterNot { it.tier==tier }+PlanArrangement(tier,instructions)).sortedBy { it.tier.ordinal },contacts,assembly,links)
+    fun addContact(name:String,id:String=UUID.randomUUID().toString())=EmergencyPlan(this.id,workspaceId,title,hazard,notes,arrangements,contacts+PlanContact(id,name.trim()),assembly,links)
     fun replaceContact(contact:PlanContact):EmergencyPlan {
         require(contacts.any {it.id==contact.id})
-        return EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts.map {if(it.id==contact.id) contact else it},assembly)
+        return EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts.map {if(it.id==contact.id) contact else it},assembly,links)
     }
     fun removeContact(contactId:String):EmergencyPlan {
         require(contacts.any {it.id==contactId})
         return EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts.filterNot {it.id==contactId},assembly)
     }
-    fun withAssembly(value:PlanAssembly)=EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts,value)
+    fun withAssembly(value:PlanAssembly)=EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts,value,links)
+    fun withLinks(value:PlanLinks,locations:LocationDirectory,maps:MapCatalog):EmergencyPlan {
+        require(listOfNotNull(value.primaryLocationId,value.alternateLocationId).all { locations.find(workspaceId,it)!=null })
+        require(value.mapId==null || maps.forWorkspace(workspaceId).any {it.id==value.mapId})
+        return EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts,assembly,value)
+    }
+    fun resolvePrimary(locations:LocationDirectory)=links.primaryLocationId?.let {locations.find(workspaceId,it)}
+    fun resolveAlternate(locations:LocationDirectory)=links.alternateLocationId?.let {locations.find(workspaceId,it)}
+    fun resolveMap(maps:MapCatalog)=maps.forWorkspace(workspaceId).firstOrNull {it.id==links.mapId}
 }
 class PlanCatalog(plans:List<EmergencyPlan> = emptyList(),selections:Map<String,String> = emptyMap()) {
     val plans:List<EmergencyPlan> = Collections.unmodifiableList(ArrayList(plans))
