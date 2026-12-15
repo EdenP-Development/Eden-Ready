@@ -180,6 +180,53 @@ class MainActivity : ComponentActivity() {
             } }
         }
     }
+    private fun importCopy(raw:ByteArray,name:String,confirmed:(Boolean)->Unit) {
+        if(busy||!active||!writable||!planWritable||!mapWritable||!locationWritable||
+            packageName!="com.edenpractical.ready.debug" ||
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)==0) {
+            confirmed(false);return
+        }
+        val expected=PortableImport.Snapshot(book,plans,maps,locations)
+        val frozen=raw.copyOf()
+        val dir=filesDir
+        busy=true;status="Importing independent workspace"
+        WorkspaceOwner.worker.execute {
+            val backend=AndroidImportBackend(dir)
+            val outcome=runCatching {
+                val before=ImportTransaction.Record.entries.associateWith {backend.read(it)}
+                fun record(text:String)=("eden-local\n1\n"+text).toByteArray(Charsets.UTF_8)
+                val old=mapOf(
+                    ImportTransaction.Record.WORKSPACE to record(WorkspaceCodec.encode(expected.book)),
+                    ImportTransaction.Record.PLANS to record(PlanCatalogCodec.encode(expected.plans)),
+                    ImportTransaction.Record.MAPS to record(MapCatalogCodec.encode(expected.maps)),
+                    ImportTransaction.Record.LOCATIONS to record(LocationDirectoryCodec.encode(expected.locations)))
+                val empty=mapOf(
+                    ImportTransaction.Record.WORKSPACE to expected.book.entries.isEmpty(),
+                    ImportTransaction.Record.PLANS to expected.plans.plans.isEmpty(),
+                    ImportTransaction.Record.MAPS to expected.maps.documents.isEmpty(),
+                    ImportTransaction.Record.LOCATIONS to expected.locations.locations.isEmpty())
+                require(before.all { (key,value)->if(value==null)empty.getValue(key) else value.contentEquals(old.getValue(key))})
+                val next=PortableImport.independentCopy(frozen,expected,name)
+                val candidate=mapOf(
+                    ImportTransaction.Record.WORKSPACE to record(WorkspaceCodec.encode(next.book)),
+                    ImportTransaction.Record.PLANS to record(PlanCatalogCodec.encode(next.plans)),
+                    ImportTransaction.Record.MAPS to record(MapCatalogCodec.encode(next.maps)),
+                    ImportTransaction.Record.LOCATIONS to record(LocationDirectoryCodec.encode(next.locations)))
+                val result=ImportTransaction(backend).commit(before,candidate)
+                require(result==ImportTransaction.Status.COMMITTED)
+                next
+            }.getOrNull()
+            main.post {if(!isDestroyed) {
+                if(outcome!=null) {
+                    book=outcome.book;plans=outcome.plans;maps=outcome.maps;locations=outcome.locations
+                    busy=false;status="Independent workspace imported";confirmed(true)
+                } else {
+                    writable=false;mapWritable=false;planWritable=false;locationWritable=false
+                    busy=false;status="Import not confirmed. Restart to verify saved records.";confirmed(false)
+                }
+            }}
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);enableEdgeToEdge();load()
         setContent { MaterialTheme {
@@ -189,7 +236,8 @@ class MainActivity : ComponentActivity() {
                 mapAvailable=mapWritable,persistedPlans=plans,planAvailable=planWritable,
                 onSavePlans={next,confirmed->savePlans(next,confirmed)},
                 persistedLocations=locations,locationAvailable=locationWritable,
-                onSaveLocations={next,confirmed->saveLocations(next,confirmed)})
+                onSaveLocations={next,confirmed->saveLocations(next,confirmed)},
+                onImportCopy={raw,name,confirmed->importCopy(raw,name,confirmed)})
         } }
     }
 }
