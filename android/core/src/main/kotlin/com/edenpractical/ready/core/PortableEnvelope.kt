@@ -49,18 +49,22 @@ object PortableEnvelope {
             val manifest=manifest(value.id,value.metadata)
             append("eden-ready-package-v1\n").append(manifest).append('|').append(digest(bytes(manifest)))
             for(section in sections.sortedBy {it.kind}) {
+                require(section.payload.length<=MAX_SECTION)
                 val b=bytes(section.payload)
                 require(b.size<=MAX_SECTION)
                 append('\n').append(section.kind).append('|').append(b.size).append('|')
                     .append(digest(b)).append('|').append(Base64.getUrlEncoder().withoutPadding().encodeToString(b))
             }
         }
-        return bytes(text).also {require(it.size<=MAX_BYTES)}
+        return bytes(text+"\nEND|"+digest(bytes(text))).also {require(it.size<=MAX_BYTES)}
     }
     fun decode(input:ByteArray):Package {
         require(input.size<=MAX_BYTES)
-        val lines=utf8(input).split('\n',limit=7)
-        require(lines.size in 3..6 && lines[0]=="eden-ready-package-v1")
+        val all=utf8(input).split('\n',limit=8)
+        require(all.size in 4..7)
+        val lines=all.dropLast(1)
+        require(all.last()=="END|"+digest(bytes(lines.joinToString("\n"))))
+        require(lines[0]=="eden-ready-package-v1")
         val m=lines[1].split('|',limit=6)
         require(m.size==6 && m[1].length<=40)
         require(digest(bytes(m.take(5).joinToString("|")))==m[5])
@@ -79,6 +83,7 @@ object PortableEnvelope {
             Section(f[0],utf8(b))
         }
         validate(m[0],sections)
+        require(sections.map {it.kind}==sections.map {it.kind}.sorted())
         return Package(m[0],sections,metadata)
     }
 }
