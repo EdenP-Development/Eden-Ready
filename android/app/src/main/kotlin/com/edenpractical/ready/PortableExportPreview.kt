@@ -18,7 +18,7 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
     var chosen by remember(workspaceId) {mutableStateOf(emptySet<String>())}
     var source by remember(workspaceId) {mutableStateOf("")}
     var revision by remember(workspaceId) {mutableStateOf("")}
-    var preview by remember(workspaceId,book,plans,maps,locations,enabled) {mutableStateOf<PortableImport.Preview?>(null)}
+    var preview by remember(workspaceId,book,plans,maps,locations,enabled) {mutableStateOf<ReviewedExport?>(null)}
     var error by remember(workspaceId) {mutableStateOf("")}
     fun invalidate(){preview=null;error=""}
     Text("Preparedness package",style=MaterialTheme.typography.titleLarge)
@@ -57,19 +57,21 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
             val metadata=PortableEnvelope.Metadata(Instant.now(),scope,source,revision)
             val pkg=PortablePackageBuilder.build(UUID.randomUUID().toString(),metadata,workspaceId,book,plans,maps,locations,
                 if(scope==PortableEnvelope.Scope.SELECTED_PLANS)chosen else emptySet())
-            PortableImport.preview(PortableEnvelope.encode(pkg))
+            ReviewedExport.prepare(pkg)
         }
         preview=result.getOrNull()
         if(preview==null)error="Unable to prepare package. Review selected plans and linked resources."
     },enabled=scope==PortableEnvelope.Scope.WORKSPACE || (chosen.isNotEmpty() && chosen.all {id->available.any {it.id==id}}),
         modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Preview package")}
     if(error.isNotEmpty())Text(error)
-    preview?.let {p->
+    preview?.let {reviewed->
+        val p=remember(reviewed){reviewed.preview}
         val s=p.snapshot
         HorizontalDivider()
         Text("Included information",style=MaterialTheme.typography.titleMedium)
         Text("Workspace: "+s.book.entries.single().name)
         Text("Created: "+p.metadata.createdUtc.toString())
+        Text("Package size: "+reviewed.byteCount+" bytes")
         if(p.metadata.sourceLabel.isNotEmpty())Text("Prepared by: "+p.metadata.sourceLabel)
         if(p.metadata.revision.isNotEmpty())Text("Revision: "+p.metadata.revision)
         Text("Plans: "+s.plans.plans.size)
