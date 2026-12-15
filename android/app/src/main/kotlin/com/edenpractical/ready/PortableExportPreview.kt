@@ -1,6 +1,8 @@
 package com.edenpractical.ready
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -37,11 +39,11 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
     if(scope==PortableEnvelope.Scope.SELECTED_PLANS) {
         if(available.isEmpty())Text("No saved plans in this workspace.")
         available.forEach {p->
-            Row {
-                Checkbox(checked=p.id in chosen,onCheckedChange={checked->
-                    chosen=if(checked)chosen+p.id else chosen-p.id;invalidate()
-                })
-                Text(p.title,modifier=Modifier.padding(top=12.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(value=p.id in chosen,role=Role.Checkbox,onValueChange={checked->
+                chosen=if(checked)chosen+p.id else chosen-p.id;invalidate()
+            })) {
+                Checkbox(checked=p.id in chosen,onCheckedChange=null)
+                Text(p.title,modifier=Modifier.padding(start=12.dp,top=12.dp,bottom=12.dp))
             }
         }
     }
