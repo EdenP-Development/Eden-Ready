@@ -42,11 +42,15 @@ private fun ResponseLocation(label:String,linkedId:String?,location:SavedLocatio
 fun QuickResponsePlan(plan:EmergencyPlan,locations:LocationDirectory,maps:MapCatalog,
                       locationAvailable:Boolean,mapAvailable:Boolean) {
     val sections=remember(plan.id){List(6){BringIntoViewRequester()}}
+    val menu=remember(plan.id){BringIntoViewRequester()}
     val scope=rememberCoroutineScope()
+    @Composable fun ReturnToShortcuts() {
+        OutlinedButton(onClick={scope.launch {menu.bringIntoView()}},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Back to shortcuts")}
+    }
     Text(plan.title,style=MaterialTheme.typography.headlineSmall)
     if(plan.hazard.isNotBlank()) Text(plan.hazard)
     Text("Saved plan • read only. Suitability is not verified.")
-    Text("Jump to",style=MaterialTheme.typography.titleMedium)
+    Text("Jump to",modifier=Modifier.bringIntoViewRequester(menu),style=MaterialTheme.typography.titleMedium)
     listOf("Instructions","Accountability","Locations","Map","Contacts","Fallbacks").chunked(2).forEachIndexed {rowIndex,labels ->
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             labels.forEachIndexed {columnIndex,label ->
@@ -57,6 +61,7 @@ fun QuickResponsePlan(plan:EmergencyPlan,locations:LocationDirectory,maps:MapCat
     }
     Text("Plan instructions",modifier=Modifier.bringIntoViewRequester(sections[0]),style=MaterialTheme.typography.titleLarge)
     SelectionContainer {Text(plan.notes.ifBlank {"No instructions saved."})}
+    ReturnToShortcuts()
     HorizontalDivider()
     Text("Assembly and accountability",modifier=Modifier.bringIntoViewRequester(sections[1]),style=MaterialTheme.typography.titleLarge)
     if(plan.assembly.primary.isNotBlank()) Text("Primary: "+plan.assembly.primary)
@@ -64,6 +69,7 @@ fun QuickResponsePlan(plan:EmergencyPlan,locations:LocationDirectory,maps:MapCat
     if(plan.assembly.coordinator.isNotBlank()) Text("Coordinator: "+plan.assembly.coordinator)
     if(plan.assembly.procedure.isNotBlank()) Text(plan.assembly.procedure)
     if(plan.assembly==PlanAssembly()) Text("No assembly instructions saved.")
+    ReturnToShortcuts()
     Text("Saved destinations",modifier=Modifier.bringIntoViewRequester(sections[2]),style=MaterialTheme.typography.titleLarge)
     if(plan.links.primaryLocationId==null && plan.links.alternateLocationId==null) Text("No destinations linked.")
     if(!locationAvailable) Text("Saved location directory unavailable.")
@@ -99,4 +105,5 @@ fun QuickResponsePlan(plan:EmergencyPlan,locations:LocationDirectory,maps:MapCat
         Text(it.tier.name.lowercase().replaceFirstChar {c->c.uppercase()},style=MaterialTheme.typography.titleMedium)
         Text(it.instructions)
     }
+    ReturnToShortcuts()
 }
