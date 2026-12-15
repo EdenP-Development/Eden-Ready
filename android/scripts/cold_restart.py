@@ -196,14 +196,14 @@ try:
     try:
         shell("svc","wifi","disable")
         shell("svc","data","disable")
-        deadline=time.monotonic()+40
+        deadline=time.monotonic()+60
         while time.monotonic()<deadline:
             if shell("settings","get","global","wifi_on")=="0" and shell("settings","get","global","mobile_data")=="0": break
             shell("svc","wifi","disable")
             shell("svc","data","disable")
             time.sleep(1)
         assert shell("settings","get","global","wifi_on")=="0"
-        assert shell("settings","get","global","mobile_data")=="0"
+        assert shell("settings","get","global","mobile_data")=="0", "Radio disable not confirmed: "+shell("settings","get","global","mobile_data")
         stop()
         launch()
         node("Workspaces ready")
@@ -323,8 +323,56 @@ try:
         assert sections[kind]==original.split(b"\n",2)[2], "Export scope or payload mismatch"
     assert record()==new_workspace and plan_record()==new_plan
     assert map_record()==new_map and location_record()==new_location
-    shell("rm","-f",target)
     print("NATIVE_EXPORT PASS: system picker cancellation and local document creation; verified package bytes and unchanged records",flush=True)
+    # Reopen the actual exported file through the receiving UI, never seed import records.
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Open package",scroll=True)
+    tap_node("Choose test package",scroll=True)
+    # The document picker may restore its last local root.
+    if not any(n.get("text")=="Downloads" for n in picker_nodes()):
+        tap_node("Show roots")
+        tap_node("Downloads")
+    tap_node(filename,scroll=True)
+    node("Package validated. Review before importing.")
+    tap_node("Import as independent workspace",scroll=True)
+    tap_node("Cancel")
+    assert record()==new_workspace and plan_record()==new_plan
+    assert map_record()==new_map and location_record()==new_location
+    tap_node("New workspace name",scroll=True)
+    # Replace the known synthetic default name.
+    shell("input","keyevent","KEYCODE_MOVE_END")
+    for _ in range(len("Synthetic Restart")):
+        shell("input","keyevent","67")
+    shell("input","text","ImportedSynthetic")
+    shell("input","keyevent","4")
+    tap_node("Import as independent workspace",scroll=True)
+    tap_node("Confirm import")
+    node("Independent workspace imported",scroll=True)
+    imported_workspace=record()
+    imported_plan=plan_record()
+    imported_map=map_record()
+    imported_location=location_record()
+    workspace_rows=imported_workspace.split(b"\n")
+    assert workspace_rows[:5]==new_workspace.split(b"\n")
+    assert len(workspace_rows)==6
+    imported_id,category,imported_name=workspace_rows[-1].split(b"|")
+    assert category==b"RESIDENCE" and imported_id not in (wid.encode(),second_wid.encode())
+    assert imported_name==b64(b"ImportedSynthetic")
+    for before,after in ((new_plan,imported_plan),(new_map,imported_map),(new_location,imported_location)):
+        assert all(row in after.split(b"\n") for row in before.split(b"\n"))
+        assert imported_id in after and before!=after
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("ImportedSynthetic · Residence",scroll=True)
+    tap_node("Quick Response",scroll=True)
+    tap_node("RestartPlan")
+    node("SyntheticWeather",scroll=True)
+    assert plan_record()==imported_plan and map_record()==imported_map and location_record()==imported_location
+    shell("rm","-f",target)
+    print("NATIVE_IMPORT PASS: actual received document imported as independent workspace; prior resources preserved and response reopened after restart",flush=True)
     print("LOCATION_COLD_RESTART PASS: UI-created address and coordinates reopened after real process stop; all four records retained exactly",flush=True)
     print("PLAN_COLD_RESTART PASS: UI-created and edited plan reopened after real process stop; exact plan, map and workspace bytes retained",flush=True)
     print("MAP_COLD_RESTART PASS: UI-created map with exit geometry reopened after real process stop; exact bytes retained",flush=True)
