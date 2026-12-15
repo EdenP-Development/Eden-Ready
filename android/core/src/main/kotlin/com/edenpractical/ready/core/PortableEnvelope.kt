@@ -4,6 +4,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.UUID
+import java.time.Instant
 import java.util.Base64
 
 /** Engineering plaintext envelope; digests detect corruption, not authenticity. */
@@ -12,7 +13,23 @@ object PortableEnvelope {
     const val MAX_SECTION=1024*1024
     private val kinds=setOf("workspace","plans","maps","locations")
     data class Section(val kind:String,val payload:String)
-    data class Package(val id:String,val sections:List<Section>)
+    enum class Scope { SELECTED_PLANS, WORKSPACE }
+    data class Metadata(val createdUtc:Instant,val scope:Scope,val sourceLabel:String="",val revision:String="") {
+        init {
+            require(sourceLabel.length<=160 && revision.length<=80)
+            require(sourceLabel.none {it.isISOControl()} && revision.none {it.isISOControl()})
+        }
+    }
+    data class Package(val id:String,val sections:List<Section>,val metadata:Metadata)
+    private fun metadataField(text:String)=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes(text))
+    private fun readField(text:String,maxChars:Int):String {
+        require(text.length<=maxChars*6)
+        val decoded=utf8(Base64.getUrlDecoder().decode(text))
+        require(decoded.length<=maxChars && metadataField(decoded)==text)
+        return decoded
+    }
+    private fun manifest(id:String,metadata:Metadata)=listOf(id,metadata.createdUtc.toString(),
+        metadata.scope.name,metadataField(metadata.sourceLabel),metadataField(metadata.revision)).joinToString("|")
     private fun digest(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
     private fun utf8(bytes:ByteArray)=StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
     private fun bytes(text:String):ByteArray {
@@ -29,7 +46,8 @@ object PortableEnvelope {
         val sections=value.sections.toList()
         validate(value.id,sections)
         val text=buildString {
-            append("eden-ready-package-v1\n").append(value.id)
+            val manifest=manifest(value.id,value.metadata)
+            append("eden-ready-package-v1\n").append(manifest).append('|').append(digest(bytes(manifest)))
             for(section in sections.sortedBy {it.kind}) {
                 val b=bytes(section.payload)
                 require(b.size<=MAX_SECTION)
@@ -43,6 +61,12 @@ object PortableEnvelope {
         require(input.size<=MAX_BYTES)
         val lines=utf8(input).split('\n',limit=7)
         require(lines.size in 3..6 && lines[0]=="eden-ready-package-v1")
+        val m=lines[1].split('|',limit=6)
+        require(m.size==6 && m[1].length<=40)
+        require(digest(bytes(m.take(5).joinToString("|")))==m[5])
+        val created=Instant.parse(m[1])
+        require(created.toString()==m[1])
+        val metadata=Metadata(created,Scope.valueOf(m[2]),readField(m[3],160),readField(m[4],80))
         val sections=lines.drop(2).map {line ->
             val f=line.split('|',limit=4)
             require(f.size==4 && f[0] in kinds)
@@ -54,7 +78,7 @@ object PortableEnvelope {
             require(digest(b)==f[2])
             Section(f[0],utf8(b))
         }
-        validate(lines[1],sections)
-        return Package(lines[1],sections)
+        validate(m[0],sections)
+        return Package(m[0],sections,metadata)
     }
 }
