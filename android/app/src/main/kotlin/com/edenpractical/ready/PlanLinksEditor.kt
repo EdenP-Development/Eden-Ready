@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.edenpractical.ready.core.*
 
 @Composable
@@ -11,7 +13,7 @@ private fun LinkChoice(label:String,id:String?,choices:List<Pair<String,String>>
     var open by remember {mutableStateOf(false)}
     Text(label)
     Box {
-        OutlinedButton(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick={open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().semantics {contentDescription=label}) {
             Text(if(id==null) "Not linked" else choices.firstOrNull {it.first==id}?.second ?: "Linked item unavailable")
         }
         DropdownMenu(expanded=open,onDismissRequest={open=false}) {
