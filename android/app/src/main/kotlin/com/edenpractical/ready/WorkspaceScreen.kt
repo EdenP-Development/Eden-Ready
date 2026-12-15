@@ -68,6 +68,8 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                     modifier=Modifier.fillMaxWidth().heightIn(min=64.dp)){Text("Quick Response")}
                 OutlinedButton(onClick={page="Export"},enabled=selected!=null && !busy,
                     modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Prepare export")}
+                OutlinedButton(onClick={page="Import"},enabled=!busy,
+                    modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Open package")}
                 Text("Your workspaces", style = MaterialTheme.typography.titleLarge)
                 if(book.entries.isEmpty()) Text("Create your first workspace.")
                 book.entries.forEach { w ->
@@ -89,6 +91,9 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                     enabled=writable && !busy && name.isNotBlank() && name.none { it.isISOControl() } && book.entries.size<100) {
                     Text("Create workspace")
                 }
+            } else if(page=="Import") {
+                PortableImportPreview()
+                OutlinedButton(onClick={page="Home"}){Text("Return home")}
             } else if(page=="Quick Response") {
                 Text("Quick Response",style=MaterialTheme.typography.headlineSmall)
                 Text(selected?.name ?: "No workspace selected")
