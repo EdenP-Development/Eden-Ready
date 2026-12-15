@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
     // Called only on the serialized worker. A pending or unreadable journal
     // excludes ordinary writes, including work queued by an older Activity.
     private fun ordinaryWritesAllowed(dir:File):Boolean =
-        runCatching { AndroidImportBackend(dir).readJournal(ImportTransaction.MAX_JOURNAL)==null }.getOrDefault(false)
+        AndroidImportBackend(dir).ordinaryWritesAllowed()
     private fun blockForRecovery(confirmed:((Boolean)->Unit)?=null) {
         main.post { if(!isDestroyed) {
             writable=false;mapWritable=false;planWritable=false;locationWritable=false

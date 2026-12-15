@@ -59,6 +59,22 @@ class AndroidImportRecoveryTest {
             assertEquals(Status.NO_PENDING,ImportTransaction(AndroidImportBackend(dir)).recover())
         }
     }
+    @Test fun ordinaryWriteGateTracksPendingRecovery()=isolated {dir->
+        val backend=AndroidImportBackend(dir)
+        assertTrue(backend.ordinaryWritesAllowed())
+        val expected=records()
+        val interrupted=object:ImportTransaction.Backend by backend {
+            override fun replace(record:Record,bytes:ByteArray) {
+                error("Synthetic interruption before first record write")
+            }
+        }
+        assertEquals(Status.BLOCKED,ImportTransaction(interrupted).commit(empty(),expected))
+        assertFalse(AndroidImportBackend(dir).ordinaryWritesAllowed())
+        Record.entries.forEach {assertNull(backend.read(it))}
+        assertEquals(Status.RECOVERED,ImportTransaction(AndroidImportBackend(dir)).recover())
+        assertTrue(AndroidImportBackend(dir).ordinaryWritesAllowed())
+        expected.forEach {(r,bytes)->assertArrayEquals(bytes,backend.read(r))}
+    }
     @Test fun corruptedJournalPreservesNativeRecords()=isolated {dir->
         val backend=AndroidImportBackend(dir)
         val expected=records()
@@ -66,7 +82,9 @@ class AndroidImportRecoveryTest {
         val corrupt=byteArrayOf(1,2,3,4)
         backend.replaceJournal(corrupt)
         val reopened=AndroidImportBackend(dir)
+        assertFalse(reopened.ordinaryWritesAllowed())
         assertEquals(Status.BLOCKED,ImportTransaction(reopened).recover())
+        assertFalse(reopened.ordinaryWritesAllowed())
         expected.forEach {(r,bytes)->assertArrayEquals(bytes,reopened.read(r))}
         assertArrayEquals(corrupt,reopened.readJournal(ImportTransaction.MAX_JOURNAL))
     }

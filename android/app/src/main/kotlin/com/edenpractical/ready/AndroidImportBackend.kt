@@ -24,6 +24,9 @@ internal class AndroidImportBackend(dir:File):ImportTransaction.Backend {
         require(maxBytes in 1..ImportTransaction.MAX_JOURNAL)
         return journal.read(maxBytes)
     }
+    /** Serialized worker only: fail closed on pending or unreadable journal. */
+    fun ordinaryWritesAllowed():Boolean =
+        runCatching { readJournal(ImportTransaction.MAX_JOURNAL)==null }.getOrDefault(false)
     override fun replaceJournal(bytes:ByteArray) {
         require(bytes.size<=ImportTransaction.MAX_JOURNAL)
         journal.replace(bytes)
