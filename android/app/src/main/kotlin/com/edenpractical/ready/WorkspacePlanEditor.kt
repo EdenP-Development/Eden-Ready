@@ -9,7 +9,9 @@ import com.edenpractical.ready.core.*
 
 @Composable
 fun WorkspacePlanEditor(book:WorkspaceBook, workspaceId:String,catalog:PlanCatalog,
-                        writable:Boolean,persistent:Boolean,onChange:(PlanCatalog,()->Unit)->Unit) {
+                        writable:Boolean,persistent:Boolean,onChange:(PlanCatalog,()->Unit)->Unit,
+                        locations:LocationDirectory=LocationDirectory(),maps:MapCatalog=MapCatalog(),
+                        locationAvailable:Boolean=true,mapAvailable:Boolean=true) {
     var newTitle by remember(workspaceId) {mutableStateOf("")}
     val selected=catalog.selected(workspaceId)
     val items=catalog.forWorkspace(workspaceId)
@@ -70,6 +72,7 @@ fun WorkspacePlanEditor(book:WorkspaceBook, workspaceId:String,catalog:PlanCatal
                 enabled=writable && next!=null && draft!=existing){Text("Save ${label.lowercase()} arrangement")}
         }
         PlanAssemblyEditor(selected,writable) { next -> onChange(catalog.replace(workspaceId,next)) {} }
+        PlanLinksEditor(selected,locations,maps,locationAvailable,mapAvailable,writable) { next -> onChange(catalog.replace(workspaceId,next)) {} }
         PlanContactsEditor(selected,writable) { next,confirmed -> onChange(catalog.replace(workspaceId,next),confirmed) }
     }
 }
