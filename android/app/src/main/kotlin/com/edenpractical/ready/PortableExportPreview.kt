@@ -1,6 +1,13 @@
 package com.edenpractical.ready
 
 import androidx.compose.foundation.layout.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import android.content.pm.ApplicationInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
@@ -20,7 +27,47 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
     var revision by remember(workspaceId) {mutableStateOf("")}
     var preview by remember(workspaceId,book,plans,maps,locations,enabled) {mutableStateOf<ReviewedExport?>(null)}
     var error by remember(workspaceId) {mutableStateOf("")}
-    fun invalidate(){preview=null;error=""}
+    val context=LocalContext.current
+    val engineering=(context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)!=0 &&
+        context.packageName=="com.edenpractical.ready.debug"
+    val coroutine=rememberCoroutineScope()
+    var pending by remember {mutableStateOf<ReviewedExport?>(null)}
+    var saving by remember {mutableStateOf(false)}
+    var saveNotice by remember(workspaceId) {mutableStateOf("")}
+    var confirm by remember {mutableStateOf(false)}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {uri->
+        val reviewed=pending
+        pending=null
+        if(uri==null) {saveNotice="Export cancelled.";saving=false}
+        else if(reviewed==null || !engineering) {saveNotice="Export not written. Prepare and review a new package.";saving=false}
+        else {
+            saving=true
+            coroutine.launch {
+                val ok=withContext(Dispatchers.IO) {
+                    runCatching {
+                        val expected=reviewed.bytesForSave()
+                        requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use {it.write(expected)}
+                        requireNotNull(context.contentResolver.openInputStream(uri)).use {input->
+                            val buffer=ByteArray(expected.size+1)
+                            var count=0
+                            while(count<buffer.size) {
+                                val n=input.read(buffer,count,buffer.size-count)
+                                if(n<0)break
+                                require(n>0)
+                                count+=n
+                            }
+                            val actual=buffer.copyOf(count)
+                            require(actual.contentEquals(expected))
+                        }
+                    }.isSuccess
+                }
+                saveNotice=if(ok)"Package saved and verified." else "Export not confirmed. The destination may contain an incomplete file."
+                saving=false
+            }
+        }
+    }
+    fun invalidate(){preview=null;error="";confirm=false;saveNotice=""}
+    if(saveNotice.isNotEmpty())Text(saveNotice)
     Text("Preparedness package",style=MaterialTheme.typography.titleLarge)
     Text("Choose what to include. Previewing does not change saved records.")
     if(!enabled) {
@@ -82,6 +129,22 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
         Text("Locations: "+s.locations.locations.size)
         s.locations.locations.forEach {Text(it.name)}
         Text("Packages may contain private addresses, phone numbers, email, notes, layouts and emergency instructions.")
-        Text("Engineering preview only. Package encryption and file export are not enabled. Shared copies cannot be remotely recalled.")
+        Text("Shared copies cannot be remotely recalled.")
+        if(engineering) {
+            Text("Engineering export only. Unencrypted file — synthetic information only.")
+            Button(onClick={confirm=true},enabled=!saving && pending==null,
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Save test package")}
+            if(confirm) AlertDialog(onDismissRequest={confirm=false},
+                title={Text("Save unencrypted test package?")},
+                text={Text("Anyone with access to this file can read its contents. Choose a trusted local destination; the system picker may also offer cloud providers. Use synthetic information only.")},
+                confirmButton={TextButton(onClick={
+                    confirm=false
+                    pending=reviewed
+                    saving=true
+                    try {picker.launch("EdenReady-"+p.packageId.take(8)+".edenready")}
+                    catch(_:Exception){pending=null;saving=false;saveNotice="File picker unavailable."}
+                }){Text("Choose destination")}},
+                dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})
+        } else Text("File export is disabled until production privacy protection is ready.")
     }
 }
