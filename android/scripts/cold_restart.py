@@ -29,6 +29,10 @@ def tap_node(text, scroll=False):
     shell("input","tap",str((bounds[0]+bounds[2])//2),str((bounds[1]+bounds[3])//2))
 def map_record():
     return adb("exec-out","run-as",PACKAGE,"cat","files/maps.record")
+def plan_record():
+    return adb("exec-out","run-as",PACKAGE,"cat","files/plans.record")
+def location_record():
+    return adb("exec-out","run-as",PACKAGE,"cat","files/locations.record")
 def launch():
     shell("am","start","-W","-n",ACTIVITY)
 def record():
@@ -66,11 +70,17 @@ try:
         result=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e","files/maps.record"+suffix],capture_output=True,timeout=30)
         if result.returncode!=1 or result.stderr.strip(): raise RuntimeError("Existing map record; refusing fixture")
     tap_node("Maps")
-    tap_node("New map name")
+    tap_node("New map name",scroll=True)
     shell("input","text","RestartMap")
     shell("input","keyevent","4")
-    tap_node("Create map")
-    node("Map saved")
+    tap_node("Create map",scroll=True)
+    # The save status is above the editor; poll the actual record instead.
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        try:
+            if map_record().startswith(b"eden-local\n1\nmaps-v1\n"): break
+        except subprocess.CalledProcessError: pass
+        time.sleep(.25)
     saved=map_record()
     assert saved.startswith(b"eden-local\n1\nmaps-v1\n")
     assert wid.encode() in saved
@@ -94,6 +104,119 @@ try:
     node("Map RestartMap, 1 elements.",scroll=True)
     assert map_record()==saved
     assert record()==expected
+    # Create and edit a real plan using the same installed application.
+    for suffix in ("",".bak",".new"):
+        result=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e","files/plans.record"+suffix],capture_output=True,timeout=30)
+        if result.returncode!=1 or result.stderr.strip(): raise RuntimeError("Existing plan record; refusing fixture")
+    # Restart first to reset scroll position without clearing any records.
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Plans")
+    tap_node("New plan title",scroll=True)
+    shell("input","text","RestartPlan")
+    shell("input","keyevent","4")
+    tap_node("Create plan",scroll=True)
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        try:
+            if plan_record().startswith(b"eden-local\n1\nplans-v1\n"): break
+        except subprocess.CalledProcessError: pass
+        time.sleep(.25)
+    assert plan_record().startswith(b"eden-local\n1\nplans-v1\n")
+    tap_node("Hazard or situation",scroll=True)
+    shell("input","text","SyntheticWeather")
+    shell("input","keyevent","4")
+    tap_node("Save plan details",scroll=True)
+    deadline=time.monotonic()+25
+    hazard=base64.urlsafe_b64encode(b"SyntheticWeather").rstrip(b"=")
+    while time.monotonic()<deadline:
+        saved_plan=plan_record()
+        if hazard in saved_plan: break
+        time.sleep(.25)
+    assert saved_plan.startswith(b"eden-local\n1\nplans-v1\n")
+    assert wid.encode() in saved_plan
+    assert base64.urlsafe_b64encode(b"RestartPlan").rstrip(b"=") in saved_plan
+    assert hazard in saved_plan
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Plans")
+    node("RestartPlan · Selected plan")
+    node("SyntheticWeather",scroll=True)
+    assert plan_record()==saved_plan
+    assert map_record()==saved
+    assert record()==expected
+    # Create a geographic location using only the production editor.
+    for suffix in ("",".bak",".new"):
+        result=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e","files/locations.record"+suffix],capture_output=True,timeout=30)
+        if result.returncode!=1 or result.stderr.strip(): raise RuntimeError("Existing location record; refusing fixture")
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Maps")
+    tap_node("Saved locations")
+    for field,value in (("Location name","RestartLocation"),("Street address","SyntheticAddress"),
+                        ("Latitude","12.5"),("Longitude","-45.25"),("Location notes","SyntheticNotes")):
+        tap_node(field,scroll=True)
+        shell("input","text",value)
+        shell("input","keyevent","4")
+    tap_node("Create location",scroll=True)
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        try:
+            if location_record().startswith(b"eden-local\n1\nlocations-v1\n"): break
+        except subprocess.CalledProcessError: pass
+        time.sleep(.25)
+    saved_location=location_record()
+    assert saved_location.startswith(b"eden-local\n1\nlocations-v1\n")
+    fields=saved_location.decode().splitlines()[3].split("|")
+    assert len(fields)==9 and fields[0]=="L" and fields[2]==wid
+    for index,value in ((3,b"RestartLocation"),(5,b"SyntheticAddress"),(8,b"SyntheticNotes")):
+        assert fields[index]==base64.urlsafe_b64encode(value).decode().rstrip("=")
+    assert fields[6:8]==["12.5","-45.25"]
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Maps")
+    # Geographic view defaults to Map Studio on a new process.
+    tap_node("Saved locations")
+    node("RestartLocation",scroll=True)
+    node("SyntheticAddress",scroll=True)
+    node("12.5, -45.25",scroll=True)
+    assert location_record()==saved_location
+    assert plan_record()==saved_plan
+    assert map_record()==saved
+    assert record()==expected
+    # Verify actual local response access with emulator radios disabled.
+    # Restore the fixture's original radio settings even on assertion failure.
+    wifi=shell("settings","get","global","wifi_on")
+    mobile=shell("settings","get","global","mobile_data")
+    assert wifi in ("0","1") and mobile in ("0","1")
+    try:
+        shell("svc","wifi","disable")
+        shell("svc","data","disable")
+        deadline=time.monotonic()+20
+        while time.monotonic()<deadline:
+            if shell("settings","get","global","wifi_on")=="0" and shell("settings","get","global","mobile_data")=="0": break
+            time.sleep(.5)
+        assert shell("settings","get","global","wifi_on")=="0"
+        assert shell("settings","get","global","mobile_data")=="0"
+        stop()
+        launch()
+        node("Workspaces ready")
+        tap_node("Quick Response")
+        tap_node("RestartPlan")
+        node("SyntheticWeather")
+        node("No instructions saved.",scroll=True)
+        assert record()==expected and map_record()==saved
+        assert plan_record()==saved_plan and location_record()==saved_location
+        print("OFFLINE_RESPONSE PASS: saved plan opened after cold restart with Wi-Fi and mobile data disabled; no record changes",flush=True)
+    finally:
+        shell("svc","wifi","enable" if wifi=="1" else "disable")
+        shell("svc","data","enable" if mobile=="1" else "disable")
+    print("LOCATION_COLD_RESTART PASS: UI-created address and coordinates reopened after real process stop; all four records retained exactly",flush=True)
+    print("PLAN_COLD_RESTART PASS: UI-created and edited plan reopened after real process stop; exact plan, map and workspace bytes retained",flush=True)
     print("MAP_COLD_RESTART PASS: UI-created map with exit geometry reopened after real process stop; exact bytes retained",flush=True)
     print("COLD_RESTART PASS: seeded synthetic workspace reopened after real process stop; exact bytes retained",flush=True)
 finally:
