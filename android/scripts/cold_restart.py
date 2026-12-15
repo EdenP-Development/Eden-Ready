@@ -196,10 +196,12 @@ try:
     try:
         shell("svc","wifi","disable")
         shell("svc","data","disable")
-        deadline=time.monotonic()+20
+        deadline=time.monotonic()+40
         while time.monotonic()<deadline:
             if shell("settings","get","global","wifi_on")=="0" and shell("settings","get","global","mobile_data")=="0": break
-            time.sleep(.5)
+            shell("svc","wifi","disable")
+            shell("svc","data","disable")
+            time.sleep(1)
         assert shell("settings","get","global","wifi_on")=="0"
         assert shell("settings","get","global","mobile_data")=="0"
         stop()
@@ -233,8 +235,13 @@ try:
     new_map_id="f86ee06b-7d9b-4eac-b1f9-ecae9cbd53b4"
     new_location_id="f86ee06b-7d9b-4eac-b1f9-ecae9cbd53b5"
     # Preserve the original selected workspace and append valid synthetic data.
-    new_plan=saved_plan+f"\nP|{new_plan_id}|{second_wid}|{b64(b'RecoveredPlan').decode()}||".encode()
-    new_map=saved+f"\nM|{new_map_id}|{second_wid}|{b64(b'RecoveredMap').decode()}".encode()
+    def append_before_selections(record_bytes, row):
+        rows=record_bytes.split(b"\n")
+        index=next((i for i,line in enumerate(rows) if line.startswith(b"S|")),len(rows))
+        rows.insert(index,row)
+        return b"\n".join(rows)
+    new_plan=append_before_selections(saved_plan,f"P|{new_plan_id}|{second_wid}|{b64(b'RecoveredPlan').decode()}||".encode())
+    new_map=append_before_selections(saved,f"M|{new_map_id}|{second_wid}|{b64(b'RecoveredMap').decode()}".encode())
     new_location=saved_location+f"\nL|{new_location_id}|{second_wid}|{b64(b'RecoveredShelter').decode()}|SHELTER||||".encode()
     entries=(("WORKSPACE",expected,new_workspace),("PLANS",saved_plan,new_plan),
              ("MAPS",saved,new_map),("LOCATIONS",saved_location,new_location))
@@ -248,7 +255,12 @@ try:
     put_fixture("files/workspaces.record",new_workspace)
     put_fixture("files/plans.record",new_plan)
     launch()
-    node("Import recovered. Workspaces ready")
+    try:
+        node("Import recovered. Workspaces ready")
+    except RuntimeError:
+        shell("uiautomator","dump",XML)
+        print("RECOVERY_UI:", [n.get("text") for n in ET.fromstring(adb("exec-out","cat",XML)).iter("node") if n.get("text")],flush=True)
+        raise
     node("Synthetic Recovered · Residence")
     assert record()==new_workspace and plan_record()==new_plan
     assert map_record()==new_map and location_record()==new_location
