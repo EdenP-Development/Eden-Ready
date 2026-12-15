@@ -7,6 +7,6 @@
 - ER-05: linked household plan and contingencies.
 - ER-06: local PDF/image and portable project export/import; failure, restart and offline tests.
 - ER-07: integrated household fire and small-business evacuation synthetic scenarios; physical/device/print checks.
-- Later: free reviewed knowledge library, inspections, schedules, corrective actions, professional documents, industry pilot, optional paid unlocks. No dates or release authorization.
+- Later: Emergency Procedures & Drills (general reviewed and tailored SOPs, tabletop/guided practice, scheduling, after-action and corrective actions, linked Quick Response); Supplies & Inventory; free reviewed knowledge library, inspections, schedules, professional documents, industry pilot, optional paid unlocks. Future module order provisional. No dates or release authorization.
 
 **Cross-cutting mandatory gate:** [ER-SIGN-01](https://github.com/EdenP-Development/Eden-Ready/issues/2) begins with ER-02/03 identity planning and must pass before any persistent Android APK distribution, including private alpha/beta. Two scoped organization secrets, independently verified recovery, certificate pinning and signed upgrade proof required. No production key provisioning yet.
