@@ -236,17 +236,20 @@ class MainActivity : ComponentActivity() {
                 require(result==ImportTransaction.Status.COMMITTED)
                 next
             }.getOrNull()
-            main.post {if(!isDestroyed) {
+            main.post {
+                if(!isDestroyed) {
                 if(outcome!=null) {
                     book=outcome.book;plans=outcome.plans;maps=outcome.maps;locations=outcome.locations
-                    busy=false;status="Independent workspace imported";confirmed(true)
+                    busy=false;status="Independent workspace imported"
                 } else if(safeRejection) {
-                    busy=false;status="Import rejected. Saved records unchanged.";confirmed(false)
+                    busy=false;status="Import rejected. Saved records unchanged."
                 } else {
                     writable=false;mapWritable=false;planWritable=false;locationWritable=false
-                    busy=false;status="Import not confirmed. Restart to verify saved records.";confirmed(false)
+                    busy=false;status="Import not confirmed. Restart to verify saved records."
                 }
-            }}
+                }
+                confirmed(outcome!=null)
+            }
         }
     }
     internal lateinit var exportOperation:ExportOperation
@@ -256,10 +259,20 @@ class MainActivity : ComponentActivity() {
             packageName=="com.edenpractical.ready.debug" &&
                 (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
     }
-    override fun onRetainCustomNonConfigurationInstance():Any = exportOperation
+    internal lateinit var importOperation:ImportOperation
+        private set
+    private data class SharingState(val export:ExportOperation,val import:ImportOperation)
+    private val importPicker=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) {uri->
+        importOperation.result(uri,applicationContext.contentResolver,
+            packageName=="com.edenpractical.ready.debug" &&
+                (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
+    }
+    override fun onRetainCustomNonConfigurationInstance():Any = SharingState(exportOperation,importOperation)
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState)
-        exportOperation=(lastCustomNonConfigurationInstance as? ExportOperation) ?: ExportOperation()
+        val retained=lastCustomNonConfigurationInstance as? SharingState
+        exportOperation=retained?.export ?: ExportOperation()
+        importOperation=retained?.import ?: ImportOperation()
         enableEdgeToEdge();load()
         setContent { MaterialTheme {
             WorkspaceScreen(book,busy,writable&&active,status,
@@ -270,7 +283,8 @@ class MainActivity : ComponentActivity() {
                 persistedLocations=locations,locationAvailable=locationWritable,
                 onSaveLocations={next,confirmed->saveLocations(next,confirmed)},
                 onImportCopy={raw,name,confirmed->importCopy(raw,name,confirmed)},
-                exportOperation=exportOperation,onExportDestination={exportPicker.launch(it)})
+                exportOperation=exportOperation,onExportDestination={exportPicker.launch(it)},
+                importOperation=importOperation,onImportSource={importPicker.launch(it)})
         } }
     }
 }

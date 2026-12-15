@@ -9,45 +9,33 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PortableImportPreview(canImport:Boolean=false,onImportCopy:((ByteArray,String,(Boolean)->Unit)->Unit)?=null) {
+internal fun PortableImportPreview(canImport:Boolean=false,onImportCopy:((ByteArray,String,(Boolean)->Unit)->Unit)?=null,
+                                   operation:ImportOperation?=null,onSource:((Array<String>)->Unit)?=null) {
     val context=LocalContext.current
     val engineering=(context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)!=0 &&
         context.packageName=="com.edenpractical.ready.debug"
-    val scope=rememberCoroutineScope()
-    var reviewed by remember {mutableStateOf<ReviewedImport?>(null)}
-    var busy by remember {mutableStateOf(false)}
-    var notice by remember {mutableStateOf("")}
+    val localOperation=remember {ImportOperation()}
+    val controller=operation ?: localOperation
+    val reviewed=controller.reviewed
+    val busy=controller.busy
+    val notice=controller.notice
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {uri->
-        reviewed=null
-        if(uri==null) {busy=false;notice="Import selection cancelled."}
-        else if(!engineering) {busy=false;notice="Test package reading disabled."}
-        else {
-            busy=true
-            scope.launch {
-                val result=withContext(Dispatchers.IO) {
-                    runCatching {ReviewedImport.read {context.contentResolver.openInputStream(uri)}}
-                }
-                reviewed=result.getOrNull()
-                notice=if(reviewed==null)"Package unavailable, invalid or unsupported. No saved information changed." else "Package validated. Review before importing."
-                busy=false
-            }
-        }
+        localOperation.result(uri,context.applicationContext.contentResolver,engineering)
     }
     Text("Open preparedness package",style=MaterialTheme.typography.titleLarge)
     Text("Review a received package without changing existing workspaces.")
     if(!engineering) {Text("Import disabled until production privacy protection is ready.");return}
     Text("Engineering preview — synthetic packages only. Package integrity does not establish sender authenticity.")
     Button(enabled=!busy,onClick={
-        reviewed=null;notice="";busy=true
-        try {picker.launch(arrayOf("application/octet-stream","application/*"))}
-        catch(_:Exception){busy=false;notice="File picker unavailable."}
+        if(controller.begin()) {
+            val types=arrayOf("application/octet-stream","application/*")
+            try {if(onSource!=null)onSource(types) else picker.launch(types)}
+            catch(_:Exception){controller.launchFailed()}
+        }
     },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Choose test package")}
-    if(busy)Text("Reading package")
+    if(busy)Text("Package operation in progress")
     if(notice.isNotEmpty())Text(notice)
     reviewed?.let {r->
         val p=remember(r){r.preview}
@@ -78,12 +66,8 @@ internal fun PortableImportPreview(canImport:Boolean=false,onImportCopy:((ByteAr
         if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Import independent workspace?")},
             text={Text("Create a new workspace named "+name+" using the reviewed synthetic package? Existing workspaces will not be overwritten.")},
             confirmButton={TextButton(enabled=canImport && !busy,onClick={
-                confirm=false;busy=true
-                onImportCopy?.invoke(r.bytesForImport(),name.trim()){ok->
-                    busy=false
-                    reviewed=null
-                    notice=if(ok)"Independent workspace imported." else "Import not confirmed. Check workspace status."
-                }
+                confirm=false
+                onImportCopy?.let {controller.confirm(r,name,it)}
             }){Text("Confirm import")}},dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})
         if(!canImport || onImportCopy==null)Text("Persistent import currently unavailable.")
     }
