@@ -282,9 +282,11 @@ try:
     deadline=time.monotonic()+25
     while time.monotonic()<deadline:
         shell("uiautomator","dump",XML)
-        if any(re.fullmatch(r"EdenReady-[0-9a-f]{8}\\.edenready",n.get("text","")) for n in ET.fromstring(adb("exec-out","cat",XML)).iter("node")): break
+        if any("documentsui" in n.get("package","").lower() for n in ET.fromstring(adb("exec-out","cat",XML)).iter("node")): break
         time.sleep(.5)
-    else: raise RuntimeError("Native create picker never appeared")
+    else:
+        print("PICKER_DIAGNOSTIC:",[(n.get("package"),n.get("text"),n.get("content-desc")) for n in ET.fromstring(adb("exec-out","cat",XML)).iter("node")],flush=True)
+        raise RuntimeError("Native create picker never appeared")
     shell("input","keyevent","4")
     # Notice is at top of the scrollable screen, not near the confirmation button.
     dims=shell("wm","size")
@@ -307,6 +309,8 @@ try:
         filename=next((t for t in names if re.fullmatch(r"EdenReady-[0-9a-f]{8}\\.edenready",t)),None)
         if filename: break
         time.sleep(.5)
+    if not filename:
+        print("PICKER_FILENAME_DIAGNOSTIC:",[(n.get("package"),n.get("text"),n.get("resource-id"),n.get("content-desc")) for n in nodes],flush=True)
     assert filename, "Native picker filename unavailable"
     # Use the local Downloads root, not any remote provider.
     nodes=picker_nodes()
