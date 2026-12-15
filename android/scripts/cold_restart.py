@@ -379,14 +379,24 @@ try:
     tap_node("Cancel")
     assert record()==new_workspace and plan_record()==new_plan
     assert map_record()==new_map and location_record()==new_location
-    tap_node("New workspace name",scroll=True)
-    # Replace the known synthetic default name.
+    # Confirm the actual editable value and focus, not merely the field label.
+    field=node("Synthetic Restart",scroll=True)
+    assert field.get("class")=="android.widget.EditText", "Expected editable synthetic default name"
+    tap_node("Synthetic Restart")
+    deadline=time.monotonic()+10
+    while time.monotonic()<deadline:
+        field=node("Synthetic Restart")
+        if field.get("focused")=="true": break
+        time.sleep(.2)
+    assert field.get("focused")=="true", "Import name field not focused"
     shell("input","keyevent","KEYCODE_MOVE_END")
     for _ in range(len("Synthetic Restart")):
         shell("input","keyevent","67")
     shell("input","text","ImportedSynthetic")
+    node("ImportedSynthetic")
     shell("input","keyevent","4")
     tap_node("Import as independent workspace",scroll=True)
+    node("Create a new workspace named ImportedSynthetic using the reviewed synthetic package? Existing workspaces will not be overwritten.")
     tap_node("Confirm import")
     for _ in range(5):
         shell("input","swipe",str(w//2),str(h//3),str(w//2),str(h*3//4),"350")
