@@ -49,7 +49,7 @@ jobs:
           disable-animations: true
           script: |
             gradle -p android :app:connectedDebugAndroidTest
-            python android/scripts/verify_tests.py android/app/build/outputs/androidTest-results/connected/debug 30
+            python android/scripts/verify_tests.py android/app/build/outputs/androidTest-results/connected/debug 32
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             export ANDROID_SERIAL="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}')"
             EDEN_DISPOSABLE_CI=1 python android/scripts/cold_restart.py
