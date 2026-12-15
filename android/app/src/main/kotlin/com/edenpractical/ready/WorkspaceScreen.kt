@@ -95,7 +95,7 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                     else LocationDirectoryEditor(book,selected.id,locations,writable && !busy,persistedLocations!=null,::saveLocation)
                 } else if(page=="Plans" && selected!=null) {
                     if(!planAvailable) Text("Plan record unavailable. Original preserved; editing disabled.")
-                    else WorkspacePlanEditor(book,selected.id,plans,writable && !busy,persistedPlans!=null,::savePlan)
+                    else WorkspacePlanEditor(book,selected.id,plans,writable && !busy,persistedPlans!=null,::savePlan,locations,maps,locationAvailable,mapAvailable)
                 } else if(page=="Maps" && selected!=null && !mapAvailable) {
                     Text("Map record unavailable. Original preserved; editing disabled.")
                 } else if(page=="Maps" && selected!=null) {
