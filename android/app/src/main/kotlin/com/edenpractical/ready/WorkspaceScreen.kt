@@ -20,7 +20,8 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                     mapAvailable:Boolean=true, persistedPlans:PlanCatalog?=null, planAvailable:Boolean=true,
                     onSavePlans: ((PlanCatalog, (Boolean)->Unit)->Unit)?=null,
                     persistedLocations:LocationDirectory?=null,locationAvailable:Boolean=true,
-                    onSaveLocations: ((LocationDirectory,(Boolean)->Unit)->Unit)?=null) {
+                    onSaveLocations: ((LocationDirectory,(Boolean)->Unit)->Unit)?=null,
+                    onImportCopy: ((ByteArray,String,(Boolean)->Unit)->Unit)?=null) {
     var sessionLocations by remember {mutableStateOf(LocationDirectory())}
     val locations=persistedLocations ?: sessionLocations
     var geographic by rememberSaveable {mutableStateOf(false)}
@@ -92,7 +93,7 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                     Text("Create workspace")
                 }
             } else if(page=="Import") {
-                PortableImportPreview()
+                PortableImportPreview(canImport=writable && !busy && mapAvailable && planAvailable && locationAvailable,onImportCopy=onImportCopy)
                 OutlinedButton(onClick={page="Home"}){Text("Return home")}
             } else if(page=="Quick Response") {
                 Text("Quick Response",style=MaterialTheme.typography.headlineSmall)
