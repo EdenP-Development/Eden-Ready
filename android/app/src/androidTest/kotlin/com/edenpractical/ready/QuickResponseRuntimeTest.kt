@@ -1,6 +1,13 @@
 package com.edenpractical.ready
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.edenpractical.ready.core.*
@@ -85,6 +92,40 @@ class QuickResponseRuntimeTest {
         compose.onAllNodesWithText("Back to shortcuts").onLast().performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Jump to").assertIsDisplayed()
+        compose.runOnIdle {assertEquals(0,writes)}
+    }
+
+    @Test fun largeTextResponseRemainsNavigableOnNarrowLayout() {
+        val book=WorkspaceBook().add("Synthetic household",WorkspaceCategory.RESIDENCE)
+        val w=book.selectedId!!
+        val initial=PlanCatalog().create(book,w,"Weather response")
+        val catalog=initial.replace(w,initial.selected(w)!!.edit("Weather response","","Synthetic instructions"))
+        var writes=0
+        compose.setContent {
+            val density=LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density,2f)) {
+                MaterialTheme {
+                    Box(Modifier.width(320.dp)) {
+                        WorkspaceScreen(book,false,false,"Workspaces ready",{_,_->writes++},{writes++},
+                            persistedPlans=catalog,onSavePlans={_,_->writes++})
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Quick Response").performScrollTo().performClick()
+        compose.onNodeWithText("Weather response").performScrollTo().performClick()
+        val shortcuts=listOf("Instructions","Accountability","Locations","Map","Contacts","Fallbacks")
+        val bounds=shortcuts.map {label ->
+            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithText(label).fetchSemanticsNode().boundsInRoot
+        }
+        assertTrue(bounds.all {it.width>0f && it.height>0f})
+        compose.onNodeWithText("Contacts").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Emergency contacts").assertIsDisplayed()
+        compose.onNodeWithText("No contacts saved.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Back to emergency plans").performScrollTo().performClick()
+        compose.onNodeWithText("Return home").performScrollTo().performClick()
         compose.runOnIdle {assertEquals(0,writes)}
     }
 
