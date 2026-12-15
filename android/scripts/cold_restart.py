@@ -324,10 +324,21 @@ try:
         tap_node("SAVE")
     except RuntimeError:
         tap_node("Save")
-    for _ in range(5):
-        shell("input","swipe",str(w//2),str(h//3),str(w//2),str(h*3//4),"350")
+    # Establish destination evidence independently of scroll position.
+    deadline=time.monotonic()+25
+    exported=None
+    while time.monotonic()<deadline:
+        probe=subprocess.run(["adb","-s",SERIAL,"exec-out","cat",target],capture_output=True,timeout=30)
+        if probe.returncode==0 and probe.stdout.startswith(b"eden-ready-package-v1"):
+            exported=probe.stdout
+            break
+        time.sleep(.5)
+    print("EXPORT_DESTINATION_DIAGNOSTIC:",filename,"bytes",len(exported) if exported else 0,flush=True)
+    # Swipe over the outer content edge, avoiding editable fields that consume gestures.
+    for _ in range(8):
+        shell("input","swipe",str(w//12),str(h//4),str(w//12),str(h*4//5),"400")
     node("Package saved and verified.")
-    exported=adb("exec-out","cat",target)
+    assert exported is not None, "No exported package at selected local destination"
     rows=exported.split(b"\n")
     assert rows[0]==b"eden-ready-package-v1" and len(rows)==7
     assert rows[-1]==b"END|"+hashlib.sha256(b"\n".join(rows[:-1])).hexdigest().encode()
