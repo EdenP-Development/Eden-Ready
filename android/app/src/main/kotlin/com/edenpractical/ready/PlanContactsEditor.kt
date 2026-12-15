@@ -23,6 +23,7 @@ fun PlanContactsEditor(plan:EmergencyPlan,writable:Boolean,onSave:(EmergencyPlan
                     Text(contact.name,style=MaterialTheme.typography.titleSmall)
                     if(contact.role.isNotBlank()) Text(contact.role)
                     if(contact.responsibility.isNotBlank()) Text(contact.responsibility,maxLines=2)
+                    ContactActions(contact)
                     TextButton(onClick={expanded=if(expanded==contact.id)null else contact.id}) {
                         Text(if(expanded==contact.id) "Close contact" else "Edit contact")
                     }
@@ -30,6 +31,7 @@ fun PlanContactsEditor(plan:EmergencyPlan,writable:Boolean,onSave:(EmergencyPlan
                         var name by remember(contact){mutableStateOf(contact.name)}
                         var role by remember(contact){mutableStateOf(contact.role)}
                         var phone by remember(contact){mutableStateOf(contact.phone)}
+                        var email by remember(contact){mutableStateOf(contact.email)}
                         var duty by remember(contact){mutableStateOf(contact.responsibility)}
                         var backup by remember(contact){mutableStateOf(contact.backup)}
                         var notes by remember(contact){mutableStateOf(contact.notes)}
@@ -41,10 +43,11 @@ fun PlanContactsEditor(plan:EmergencyPlan,writable:Boolean,onSave:(EmergencyPlan
                         Field(name,"Contact name",100){name=it}
                         Field(role,"Role or relationship",160){role=it}
                         Field(phone,"Contact phone",160){phone=it}
+                        Field(email,"Contact email",254){email=it}
                         Field(duty,"Assigned responsibility",2000,true){duty=it}
                         Field(backup,"Backup person",160){backup=it}
                         Field(notes,"Contact notes",2000,true){notes=it}
-                        val updated=runCatching {contact.copy(name=name.trim(),role=role,phone=phone,responsibility=duty,backup=backup,notes=notes)}.getOrNull()
+                        val updated=runCatching {contact.copy(name=name.trim(),role=role,phone=phone,responsibility=duty,backup=backup,notes=notes,email=email.trim())}.getOrNull()
                         Button(onClick={updated?.let {onSave(plan.replaceContact(it)) {expanded=null}}},
                             enabled=writable && updated!=null && updated!=contact){Text("Save contact")}
                         OutlinedButton(onClick={pendingRemoval=contact.id},enabled=writable){Text("Remove contact")}
