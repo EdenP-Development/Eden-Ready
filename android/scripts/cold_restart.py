@@ -270,6 +270,61 @@ try:
     assert record()==new_workspace and plan_record()==new_plan
     assert map_record()==new_map and location_record()==new_location
     print("IMPORT_COLD_RESTART PASS: pending journal recovered all four records; repeat restart preserved exact bytes",flush=True)
+    # Real system document picker: cancel once, then save a synthetic workspace.
+    # No cloud destination or external account; use disposable emulator Downloads.
+    tap_node("Prepare export",scroll=True)
+    tap_node("Entire workspace",scroll=True)
+    tap_node("Preview package",scroll=True)
+    tap_node("Save test package",scroll=True)
+    tap_node("Choose destination")
+    shell("input","keyevent","4")
+    node("Export cancelled.")
+    tap_node("Save test package",scroll=True)
+    tap_node("Choose destination")
+    # Android DocumentsUI normally starts in Downloads for a new create request.
+    # Use the navigation drawer explicitly if another root is selected.
+    def picker_nodes():
+        shell("uiautomator","dump",XML)
+        return list(ET.fromstring(adb("exec-out","cat",XML)).iter("node"))
+    deadline=time.monotonic()+25
+    filename=None
+    while time.monotonic()<deadline:
+        nodes=picker_nodes()
+        names=[n.get("text","") for n in nodes]
+        filename=next((t for t in names if re.fullmatch(r"EdenReady-[0-9a-f]{8}\\.edenready",t)),None)
+        if filename: break
+        time.sleep(.5)
+    assert filename, "Native picker filename unavailable"
+    # Use the local Downloads root, not any remote provider.
+    nodes=picker_nodes()
+    if not any(n.get("text")=="Downloads" for n in nodes):
+        tap_node("Show roots")
+        tap_node("Downloads")
+    target="/sdcard/Download/"+filename
+    probe=subprocess.run(["adb","-s",SERIAL,"shell","test","-e",target],capture_output=True,timeout=30)
+    assert probe.returncode==1 and not probe.stderr.strip(), "Existing destination; refusing overwrite"
+    try:
+        tap_node("Save")
+    except RuntimeError:
+        tap_node("SAVE")
+    node("Package saved and verified.")
+    exported=adb("exec-out","cat",target)
+    rows=exported.split(b"\n")
+    assert rows[0]==b"eden-ready-package-v1" and len(rows)==7
+    assert rows[-1]==b"END|"+hashlib.sha256(b"\n".join(rows[:-1])).hexdigest().encode()
+    sections={}
+    for row in rows[2:-1]:
+        kind,length,digest,payload=row.split(b"|",3)
+        value=base64.urlsafe_b64decode(payload+b"="*((-len(payload))%4))
+        assert len(value)==int(length) and hashlib.sha256(value).hexdigest().encode()==digest
+        sections[kind]=value
+    assert set(sections)=={b"workspace",b"plans",b"maps",b"locations"}
+    for kind,original in ((b"workspace",expected),(b"plans",saved_plan),(b"maps",saved),(b"locations",saved_location)):
+        assert sections[kind]==original.split(b"\n",2)[2], "Export scope or payload mismatch"
+    assert record()==new_workspace and plan_record()==new_plan
+    assert map_record()==new_map and location_record()==new_location
+    shell("rm","-f",target)
+    print("NATIVE_EXPORT PASS: system picker cancellation and local document creation; verified package bytes and unchanged records",flush=True)
     print("LOCATION_COLD_RESTART PASS: UI-created address and coordinates reopened after real process stop; all four records retained exactly",flush=True)
     print("PLAN_COLD_RESTART PASS: UI-created and edited plan reopened after real process stop; exact plan, map and workspace bytes retained",flush=True)
     print("MAP_COLD_RESTART PASS: UI-created map with exit geometry reopened after real process stop; exact bytes retained",flush=True)
