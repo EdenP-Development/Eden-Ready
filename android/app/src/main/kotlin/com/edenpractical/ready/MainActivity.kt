@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
             main.post { if(!isDestroyed){
                 writable=result.status in setOf(ReadStatus.EMPTY,ReadStatus.OK)
                 if(writable) book=result.value
-                mapWritable=loadedMaps.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) && loadedMaps.value.documents.all { d -> result.value.entries.any { it.id==d.workspaceId } }
+                mapWritable=writable && loadedMaps.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) && loadedMaps.value.documents.all { d -> result.value.entries.any { it.id==d.workspaceId } }
                 if(mapWritable) maps=loadedMaps.value
                 planWritable=writable && loadedPlans.status in setOf(ReadStatus.EMPTY,ReadStatus.OK) && loadedPlans.value.plans.all { p -> book.entries.any { it.id==p.workspaceId } }
                 if(planWritable) plans=loadedPlans.value
@@ -81,11 +81,23 @@ class MainActivity : ComponentActivity() {
             } }
         }
     }
+    // Called only on the serialized worker. A pending or unreadable journal
+    // excludes ordinary writes, including work queued by an older Activity.
+    private fun ordinaryWritesAllowed(dir:File):Boolean =
+        runCatching { AndroidImportBackend(dir).readJournal(ImportTransaction.MAX_JOURNAL)==null }.getOrDefault(false)
+    private fun blockForRecovery(confirmed:((Boolean)->Unit)?=null) {
+        main.post { if(!isDestroyed) {
+            writable=false;mapWritable=false;planWritable=false;locationWritable=false
+            busy=false;status="Import recovery required. Restart to verify saved records."
+            confirmed?.invoke(false)
+        } }
+    }
     private fun change(operation:(WorkspaceBook)->WorkspaceBook){
         if(busy||!writable||!active)return
         busy=true;status="Saving workspace"
         val dir=filesDir
         WorkspaceOwner.worker.execute {
+            if(!ordinaryWritesAllowed(dir)){blockForRecovery();return@execute}
             val store=WorkspaceOwner.get(dir)
             val before=store.read()
             val next=if(before.status in setOf(ReadStatus.OK,ReadStatus.EMPTY)) runCatching {operation(before.value)}.getOrNull() else null
@@ -105,6 +117,7 @@ class MainActivity : ComponentActivity() {
         busy=true;status="Saving map"
         val dir=filesDir
         WorkspaceOwner.worker.execute {
+            if(!ordinaryWritesAllowed(dir)){blockForRecovery(confirmed);return@execute}
             val store=WorkspaceOwner.maps(dir)
             val before=store.read()
             val workspaces=WorkspaceOwner.get(dir).read()
@@ -132,6 +145,7 @@ class MainActivity : ComponentActivity() {
         busy=true;status="Saving plan"
         val dir=filesDir
         WorkspaceOwner.worker.execute {
+            if(!ordinaryWritesAllowed(dir)){blockForRecovery(confirmed);return@execute}
             val store=WorkspaceOwner.plans(dir)
             val before=store.read()
             val workspaces=WorkspaceOwner.get(dir).read()
@@ -159,6 +173,7 @@ class MainActivity : ComponentActivity() {
         busy=true;status="Saving location"
         val dir=filesDir
         WorkspaceOwner.worker.execute {
+            if(!ordinaryWritesAllowed(dir)){blockForRecovery(confirmed);return@execute}
             val store=WorkspaceOwner.locations(dir)
             val before=store.read()
             val workspaces=WorkspaceOwner.get(dir).read()
@@ -192,7 +207,9 @@ class MainActivity : ComponentActivity() {
         busy=true;status="Importing independent workspace"
         WorkspaceOwner.worker.execute {
             val backend=AndroidImportBackend(dir)
+            var safeRejection=false
             val outcome=runCatching {
+                require(ordinaryWritesAllowed(dir))
                 val before=ImportTransaction.Record.entries.associateWith {backend.read(it)}
                 fun record(text:String)=("eden-local\n1\n"+text).toByteArray(Charsets.UTF_8)
                 val old=mapOf(
@@ -206,7 +223,10 @@ class MainActivity : ComponentActivity() {
                     ImportTransaction.Record.MAPS to expected.maps.documents.isEmpty(),
                     ImportTransaction.Record.LOCATIONS to expected.locations.locations.isEmpty())
                 require(before.all { (key,value)->if(value==null)empty.getValue(key) else value.contentEquals(old.getValue(key))})
-                val next=PortableImport.independentCopy(frozen,expected,name)
+                // Only a rejected candidate against an exact, journal-free baseline
+                // may leave the current UI writable. No transaction has begun.
+                val next=try { PortableImport.independentCopy(frozen,expected,name) }
+                    catch(e:IllegalArgumentException) {safeRejection=true;throw e}
                 val candidate=mapOf(
                     ImportTransaction.Record.WORKSPACE to record(WorkspaceCodec.encode(next.book)),
                     ImportTransaction.Record.PLANS to record(PlanCatalogCodec.encode(next.plans)),
@@ -220,6 +240,8 @@ class MainActivity : ComponentActivity() {
                 if(outcome!=null) {
                     book=outcome.book;plans=outcome.plans;maps=outcome.maps;locations=outcome.locations
                     busy=false;status="Independent workspace imported";confirmed(true)
+                } else if(safeRejection) {
+                    busy=false;status="Import rejected. Saved records unchanged.";confirmed(false)
                 } else {
                     writable=false;mapWritable=false;planWritable=false;locationWritable=false
                     busy=false;status="Import not confirmed. Restart to verify saved records.";confirmed(false)
