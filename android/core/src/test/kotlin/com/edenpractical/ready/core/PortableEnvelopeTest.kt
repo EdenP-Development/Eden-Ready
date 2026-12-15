@@ -55,4 +55,10 @@ class PortableEnvelopeTest {
         assertTrue(runCatching {sample.metadata.copy(sourceLabel="x".repeat(161))}.isFailure)
         assertTrue(runCatching {sample.metadata.copy(revision="bad\nrevision")}.isFailure)
     }
+    @Test fun completeSectionRemovalAndReorderingRejected() {
+        val rows=PortableEnvelope.encode(sample).toString(Charsets.UTF_8).split('\n')
+        rejected(rows.filterIndexed {i,_->i!=2}.joinToString("\n").toByteArray())
+        rejected(rows.dropLast(1).joinToString("\n").toByteArray())
+        rejected((rows.take(2)+rows.drop(2).dropLast(1).reversed()+rows.last()).joinToString("\n").toByteArray())
+    }
 }
