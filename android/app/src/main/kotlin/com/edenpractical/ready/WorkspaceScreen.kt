@@ -44,9 +44,13 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
     var page by rememberSaveable { mutableStateOf("Home") }
     var name by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(WorkspaceCategory.RESIDENCE.name) }
-    BackHandler(page != "Home") { page = "Home" }
+    var responsePlanId by rememberSaveable(book.selectedId) {mutableStateOf<String?>(null)}
+    fun leaveResponse() {
+        if(responsePlanId!=null) responsePlanId=null else page="Home"
+    }
+    BackHandler(page != "Home") { if(page=="Quick Response") leaveResponse() else page="Home" }
     Scaffold(bottomBar = {
-        NavigationBar {
+        if(page!="Quick Response") NavigationBar {
             listOf("Home","Plans","Maps","Library").forEach { tab ->
                 NavigationBarItem(selected = page == tab, onClick = { page = tab },
                     icon = { Text(tab.take(1)) }, label = { Text(tab) })
@@ -54,12 +58,14 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
-            .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            .verticalScroll(key(page,responsePlanId){rememberScrollState()}).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Eden Ready", style = MaterialTheme.typography.headlineMedium)
             Text("Engineering preview — synthetic workspaces only")
             Text(status)
             val selected = book.entries.firstOrNull { it.id == book.selectedId }
             if(page == "Home") {
+                Button(onClick={responsePlanId=null;page="Quick Response"},enabled=selected!=null && planAvailable && persistedPlans!=null,
+                    modifier=Modifier.fillMaxWidth().heightIn(min=64.dp)){Text("Quick Response")}
                 Text("Your workspaces", style = MaterialTheme.typography.titleLarge)
                 if(book.entries.isEmpty()) Text("Create your first workspace.")
                 book.entries.forEach { w ->
@@ -80,6 +86,25 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                 Button(onClick={onCreate(name,WorkspaceCategory.valueOf(category))},
                     enabled=writable && !busy && name.isNotBlank() && name.none { it.isISOControl() } && book.entries.size<100) {
                     Text("Create workspace")
+                }
+            } else if(page=="Quick Response") {
+                Text("Quick Response",style=MaterialTheme.typography.headlineSmall)
+                Text(selected?.name ?: "No workspace selected")
+                OutlinedButton(onClick={leaveResponse()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                    Text(if(responsePlanId==null) "Return home" else "Back to emergency plans")
+                }
+                if(selected==null || !planAvailable || persistedPlans==null) Text("Saved plans unavailable.")
+                else {
+                    val available=plans.forWorkspace(selected.id)
+                    val chosen=available.firstOrNull {it.id==responsePlanId}
+                    if(chosen!=null) QuickResponsePlan(chosen,locations,maps,locationAvailable,mapAvailable)
+                    else {
+                        if(responsePlanId!=null) Text("Selected plan unavailable.")
+                        if(available.isEmpty()) Text("No saved emergency plans in this workspace.")
+                        available.forEach {p->
+                            Button(onClick={responsePlanId=p.id},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(p.title)}
+                        }
+                    }
                 }
             } else {
                 Text(page,style=MaterialTheme.typography.titleLarge)
