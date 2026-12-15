@@ -408,6 +408,11 @@ try:
     launch()
     node("Workspaces ready")
     tap_node("ImportedSynthetic · Residence",scroll=True)
+    node("ImportedSynthetic · Residence · Selected")
+    # Selection can leave the Home list scrolled below its response shortcuts.
+    # Return to the top using the outer content edge, avoiding editable fields.
+    for _ in range(8):
+        shell("input","swipe",str(w//12),str(h//3),str(w//12),str(h*3//4),"350")
     tap_node("Quick Response",scroll=True)
     tap_node("RestartPlan")
     node("SyntheticWeather",scroll=True)
