@@ -44,22 +44,9 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
             saving=true
             coroutine.launch {
                 val ok=withContext(Dispatchers.IO) {
-                    runCatching {
-                        val expected=reviewed.bytesForSave()
-                        requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use {it.write(expected)}
-                        requireNotNull(context.contentResolver.openInputStream(uri)).use {input->
-                            val buffer=ByteArray(expected.size+1)
-                            var count=0
-                            while(count<buffer.size) {
-                                val n=input.read(buffer,count,buffer.size-count)
-                                if(n<0)break
-                                require(n>0)
-                                count+=n
-                            }
-                            val actual=buffer.copyOf(count)
-                            require(actual.contentEquals(expected))
-                        }
-                    }.isSuccess
+                    PortableDocumentWriter.write(reviewed,
+                        {context.contentResolver.openOutputStream(uri,"wt")},
+                        {context.contentResolver.openInputStream(uri)})
                 }
                 saveNotice=if(ok)"Package saved and verified." else "Export not confirmed. The destination may contain an incomplete file."
                 saving=false
