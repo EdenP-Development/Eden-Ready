@@ -1,0 +1,83 @@
+package com.edenpractical.ready
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.edenpractical.ready.core.*
+import java.time.Instant
+import java.util.UUID
+
+@Composable
+internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:PlanCatalog,maps:MapCatalog,
+                                  locations:LocationDirectory,enabled:Boolean) {
+    var scope by remember(workspaceId) {mutableStateOf(PortableEnvelope.Scope.SELECTED_PLANS)}
+    var chosen by remember(workspaceId) {mutableStateOf(emptySet<String>())}
+    var source by remember(workspaceId) {mutableStateOf("")}
+    var revision by remember(workspaceId) {mutableStateOf("")}
+    var preview by remember(workspaceId,book,plans,maps,locations,enabled) {mutableStateOf<PortableImport.Preview?>(null)}
+    var error by remember(workspaceId) {mutableStateOf("")}
+    fun invalidate(){preview=null;error=""}
+    Text("Preparedness package",style=MaterialTheme.typography.titleLarge)
+    Text("Choose what to include. Previewing does not change saved records.")
+    if(!enabled) {
+        Text("Saved records unavailable. Export preview disabled.")
+        return
+    }
+    PortableEnvelope.Scope.entries.forEach {option->
+        Row {
+            RadioButton(selected=scope==option,onClick={scope=option;invalidate()})
+            TextButton(onClick={scope=option;invalidate()}) {
+                Text(if(option==PortableEnvelope.Scope.SELECTED_PLANS) "Selected emergency plans" else "Entire workspace")
+            }
+        }
+    }
+    val available=plans.forWorkspace(workspaceId)
+    if(scope==PortableEnvelope.Scope.SELECTED_PLANS) {
+        if(available.isEmpty())Text("No saved plans in this workspace.")
+        available.forEach {p->
+            Row {
+                Checkbox(checked=p.id in chosen,onCheckedChange={checked->
+                    chosen=if(checked)chosen+p.id else chosen-p.id;invalidate()
+                })
+                Text(p.title,modifier=Modifier.padding(top=12.dp))
+            }
+        }
+    }
+    OutlinedTextField(value=source,onValueChange={if(it.length<=160 && it.none(Char::isISOControl)){source=it;invalidate()}},
+        label={Text("Prepared by (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(value=revision,onValueChange={if(it.length<=80 && it.none(Char::isISOControl)){revision=it;invalidate()}},
+        label={Text("Revision (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    Button(onClick={
+        invalidate()
+        val result=runCatching {
+            val metadata=PortableEnvelope.Metadata(Instant.now(),scope,source,revision)
+            val pkg=PortablePackageBuilder.build(UUID.randomUUID().toString(),metadata,workspaceId,book,plans,maps,locations,
+                if(scope==PortableEnvelope.Scope.SELECTED_PLANS)chosen else emptySet())
+            PortableImport.preview(PortableEnvelope.encode(pkg))
+        }
+        preview=result.getOrNull()
+        if(preview==null)error="Unable to prepare package. Review selected plans and linked resources."
+    },enabled=scope==PortableEnvelope.Scope.WORKSPACE || (chosen.isNotEmpty() && chosen.all {id->available.any {it.id==id}}),
+        modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Preview package")}
+    if(error.isNotEmpty())Text(error)
+    preview?.let {p->
+        val s=p.snapshot
+        HorizontalDivider()
+        Text("Included information",style=MaterialTheme.typography.titleMedium)
+        Text("Workspace: "+s.book.entries.single().name)
+        Text("Created: "+p.metadata.createdUtc.toString())
+        if(p.metadata.sourceLabel.isNotEmpty())Text("Prepared by: "+p.metadata.sourceLabel)
+        if(p.metadata.revision.isNotEmpty())Text("Revision: "+p.metadata.revision)
+        Text("Plans: "+s.plans.plans.size)
+        s.plans.plans.forEach {Text(it.title)}
+        Text("Contacts: "+s.plans.plans.sumOf {it.contacts.size})
+        Text("Maps: "+s.maps.documents.size)
+        s.maps.documents.forEach {Text(it.name)}
+        Text("Locations: "+s.locations.locations.size)
+        s.locations.locations.forEach {Text(it.name)}
+        Text("Packages may contain private addresses, phone numbers, email, notes, layouts and emergency instructions.")
+        Text("Engineering preview only. Package encryption and file export are not enabled. Shared copies cannot be remotely recalled.")
+    }
+}
