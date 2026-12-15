@@ -59,6 +59,35 @@ class QuickResponseRuntimeTest {
         }
     }
 
+    @Test fun shortcutNavigationIsReadOnlyAndReversible() {
+        val book=WorkspaceBook().add("Synthetic home",WorkspaceCategory.RESIDENCE)
+        val w=book.selectedId!!
+        val initial=PlanCatalog().create(book,w,"Synthetic plan")
+        val plan=initial.selected(w)!!.edit("Synthetic plan","","Instructions ".repeat(500))
+        val catalog=initial.replace(w,plan)
+        var writes=0
+        compose.setContent {
+            MaterialTheme {
+                WorkspaceScreen(book,false,false,"Workspaces ready",{_,_->writes++},{writes++},
+                    persistedPlans=catalog,onSavePlans={_,_->writes++})
+            }
+        }
+        compose.onNodeWithText("Quick Response").performClick()
+        compose.onNodeWithText("Synthetic plan").performClick()
+        val pairs=listOf("Instructions" to "Plan instructions","Accountability" to "Assembly and accountability",
+            "Locations" to "Saved destinations","Map" to "Emergency map","Contacts" to "Emergency contacts",
+            "Fallbacks" to "Fallback arrangements")
+        for((shortcut,heading) in pairs) {
+            compose.onNodeWithText(shortcut).performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(heading).assertIsDisplayed()
+        }
+        compose.onAllNodesWithText("Back to shortcuts").onLast().performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Jump to").assertIsDisplayed()
+        compose.runOnIdle {assertEquals(0,writes)}
+    }
+
     @Test fun responseRetainsInstructionsWhenDependenciesUnavailable() {
         val book=WorkspaceBook().add("Synthetic household",WorkspaceCategory.RESIDENCE)
         val w=book.selectedId!!
