@@ -21,6 +21,7 @@ def node(text, scroll=False):
             w,h=map(int,re.findall(r"(\d+)x(\d+)",dims)[-1])
             shell("input","swipe",str(w//2),str(h*3//4),str(w//2),str(h//3),"400")
         time.sleep(.4)
+    print("UI_DIAGNOSTIC:",text,[(n.get("package"),n.get("text"),n.get("content-desc")) for n in ET.fromstring(adb("exec-out","cat",XML)).iter("node") if n.get("text") or n.get("content-desc")],flush=True)
     raise RuntimeError("UI text not found: "+text)
 def tap_node(text, scroll=False):
     n=node(text,scroll)
@@ -277,7 +278,19 @@ try:
     tap_node("Preview package",scroll=True)
     tap_node("Save test package",scroll=True)
     tap_node("Choose destination")
+    # Wait for actual external picker before sending Back; then reset scroll to notice.
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        shell("uiautomator","dump",XML)
+        if any(re.fullmatch(r"EdenReady-[0-9a-f]{8}\\.edenready",n.get("text","")) for n in ET.fromstring(adb("exec-out","cat",XML)).iter("node")): break
+        time.sleep(.5)
+    else: raise RuntimeError("Native create picker never appeared")
     shell("input","keyevent","4")
+    # Notice is at top of the scrollable screen, not near the confirmation button.
+    dims=shell("wm","size")
+    w,h=map(int,re.findall(r"(\d+)x(\d+)",dims)[-1])
+    for _ in range(5):
+        shell("input","swipe",str(w//2),str(h//3),str(w//2),str(h*3//4),"350")
     node("Export cancelled.")
     tap_node("Save test package",scroll=True)
     tap_node("Choose destination")
@@ -307,6 +320,8 @@ try:
         tap_node("Save")
     except RuntimeError:
         tap_node("SAVE")
+    for _ in range(5):
+        shell("input","swipe",str(w//2),str(h//3),str(w//2),str(h*3//4),"350")
     node("Package saved and verified.")
     exported=adb("exec-out","cat",target)
     rows=exported.split(b"\n")
@@ -335,7 +350,7 @@ try:
         tap_node("Show roots")
         tap_node("Downloads")
     tap_node(filename,scroll=True)
-    node("Package validated. Review before importing.")
+    node("Package validated. Review before importing.",scroll=True)
     tap_node("Import as independent workspace",scroll=True)
     tap_node("Cancel")
     assert record()==new_workspace and plan_record()==new_plan
@@ -349,7 +364,9 @@ try:
     shell("input","keyevent","4")
     tap_node("Import as independent workspace",scroll=True)
     tap_node("Confirm import")
-    node("Independent workspace imported",scroll=True)
+    for _ in range(5):
+        shell("input","swipe",str(w//2),str(h//3),str(w//2),str(h*3//4),"350")
+    node("Independent workspace imported")
     imported_workspace=record()
     imported_plan=plan_record()
     imported_map=map_record()
