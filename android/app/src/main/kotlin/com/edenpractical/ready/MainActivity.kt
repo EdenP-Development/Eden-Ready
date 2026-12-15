@@ -249,8 +249,17 @@ class MainActivity : ComponentActivity() {
             }}
         }
     }
+    private lateinit var exportOperation:ExportOperation
+    private val exportPicker=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) {uri->
+        exportOperation.result(uri,applicationContext.contentResolver,
+            packageName=="com.edenpractical.ready.debug" &&
+                (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
+    }
+    override fun onRetainCustomNonConfigurationInstance():Any = exportOperation
     override fun onCreate(savedInstanceState: Bundle?){
-        super.onCreate(savedInstanceState);enableEdgeToEdge();load()
+        super.onCreate(savedInstanceState)
+        exportOperation=(lastCustomNonConfigurationInstance as? ExportOperation) ?: ExportOperation()
+        enableEdgeToEdge();load()
         setContent { MaterialTheme {
             WorkspaceScreen(book,busy,writable&&active,status,
                 onCreate={name,category->change {it.add(name,category)}},
@@ -259,7 +268,8 @@ class MainActivity : ComponentActivity() {
                 onSavePlans={next,confirmed->savePlans(next,confirmed)},
                 persistedLocations=locations,locationAvailable=locationWritable,
                 onSaveLocations={next,confirmed->saveLocations(next,confirmed)},
-                onImportCopy={raw,name,confirmed->importCopy(raw,name,confirmed)})
+                onImportCopy={raw,name,confirmed->importCopy(raw,name,confirmed)},
+                exportOperation=exportOperation,onExportDestination={exportPicker.launch(it)})
         } }
     }
 }

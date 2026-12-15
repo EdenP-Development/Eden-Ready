@@ -21,7 +21,8 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                     onSavePlans: ((PlanCatalog, (Boolean)->Unit)->Unit)?=null,
                     persistedLocations:LocationDirectory?=null,locationAvailable:Boolean=true,
                     onSaveLocations: ((LocationDirectory,(Boolean)->Unit)->Unit)?=null,
-                    onImportCopy: ((ByteArray,String,(Boolean)->Unit)->Unit)?=null) {
+                    onImportCopy: ((ByteArray,String,(Boolean)->Unit)->Unit)?=null,
+                    exportOperation:ExportOperation?=null,onExportDestination:((String)->Unit)?=null) {
     var sessionLocations by remember {mutableStateOf(LocationDirectory())}
     val locations=persistedLocations ?: sessionLocations
     var geographic by rememberSaveable {mutableStateOf(false)}
@@ -63,6 +64,10 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
             Text("Eden Ready", style = MaterialTheme.typography.headlineMedium)
             Text("Engineering preview — synthetic workspaces only")
             Text(status)
+            if(page!="Export" && exportOperation!=null) {
+                if(exportOperation.saving)Text("Package export in progress")
+                else if(exportOperation.notice.isNotEmpty())Text(exportOperation.notice)
+            }
             val selected = book.entries.firstOrNull { it.id == book.selectedId }
             if(page == "Home") {
                 Button(onClick={responsePlanId=null;page="Quick Response"},enabled=selected!=null && planAvailable && persistedPlans!=null,
@@ -125,7 +130,8 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                 }
                 if(page=="Export" && selected!=null) {
                     PortableExportPreview(book,selected.id,plans,maps,locations,!busy && persistedPlans!=null &&
-                        persistedMaps!=null && persistedLocations!=null && planAvailable && mapAvailable && locationAvailable)
+                        persistedMaps!=null && persistedLocations!=null && planAvailable && mapAvailable && locationAvailable,
+                        operation=exportOperation,onDestination=onExportDestination)
                 } else if(page=="Maps" && selected!=null && geographic) {
                     if(!locationAvailable) Text("Location record unavailable. Original preserved; editing disabled.")
                     else LocationDirectoryEditor(book,selected.id,locations,writable && !busy,persistedLocations!=null,::saveLocation)
