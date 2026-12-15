@@ -1,6 +1,10 @@
 package com.edenpractical.ready
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.ExperimentalFoundationApi
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,33 +37,47 @@ private fun ResponseLocation(label:String,linkedId:String?,location:SavedLocatio
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun QuickResponsePlan(plan:EmergencyPlan,locations:LocationDirectory,maps:MapCatalog,
                       locationAvailable:Boolean,mapAvailable:Boolean) {
+    val sections=remember(plan.id){List(6){BringIntoViewRequester()}}
+    val scope=rememberCoroutineScope()
     Text(plan.title,style=MaterialTheme.typography.headlineSmall)
     if(plan.hazard.isNotBlank()) Text(plan.hazard)
     Text("Saved plan • read only. Suitability is not verified.")
-    Text("Plan instructions",style=MaterialTheme.typography.titleLarge)
+    Text("Jump to",style=MaterialTheme.typography.titleMedium)
+    listOf("Instructions","Accountability","Locations","Map","Contacts","Fallbacks").chunked(2).forEachIndexed {rowIndex,labels ->
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            labels.forEachIndexed {columnIndex,label ->
+                OutlinedButton(onClick={scope.launch {sections[rowIndex*2+columnIndex].bringIntoView()}},
+                    modifier=Modifier.weight(1f).heightIn(min=56.dp)) {Text(label)}
+            }
+        }
+    }
+    Text("Plan instructions",modifier=Modifier.bringIntoViewRequester(sections[0]),style=MaterialTheme.typography.titleLarge)
     SelectionContainer {Text(plan.notes.ifBlank {"No instructions saved."})}
     HorizontalDivider()
-    Text("Assembly and accountability",style=MaterialTheme.typography.titleLarge)
+    Text("Assembly and accountability",modifier=Modifier.bringIntoViewRequester(sections[1]),style=MaterialTheme.typography.titleLarge)
     if(plan.assembly.primary.isNotBlank()) Text("Primary: "+plan.assembly.primary)
     if(plan.assembly.alternate.isNotBlank()) Text("Alternate: "+plan.assembly.alternate)
     if(plan.assembly.coordinator.isNotBlank()) Text("Coordinator: "+plan.assembly.coordinator)
     if(plan.assembly.procedure.isNotBlank()) Text(plan.assembly.procedure)
     if(plan.assembly==PlanAssembly()) Text("No assembly instructions saved.")
+    Text("Saved destinations",modifier=Modifier.bringIntoViewRequester(sections[2]),style=MaterialTheme.typography.titleLarge)
+    if(plan.links.primaryLocationId==null && plan.links.alternateLocationId==null) Text("No destinations linked.")
     if(!locationAvailable) Text("Saved location directory unavailable.")
     ResponseLocation("Primary location",plan.links.primaryLocationId,
         if(locationAvailable) plan.resolvePrimary(locations) else null)
     ResponseLocation("Alternate location",plan.links.alternateLocationId,
         if(locationAvailable) plan.resolveAlternate(locations) else null)
     HorizontalDivider()
-    Text("Emergency map",style=MaterialTheme.typography.titleLarge)
+    Text("Emergency map",modifier=Modifier.bringIntoViewRequester(sections[3]),style=MaterialTheme.typography.titleLarge)
     val drawing=if(mapAvailable) plan.resolveMap(maps) else null
     if(drawing!=null) MapStudioCanvas(drawing,persistent=true,saving=false,onChange=null)
     else Text(if(plan.links.mapId==null) "No map linked." else "Linked map unavailable.")
     HorizontalDivider()
-    Text("Contacts",style=MaterialTheme.typography.titleLarge)
+    Text("Emergency contacts",modifier=Modifier.bringIntoViewRequester(sections[4]),style=MaterialTheme.typography.titleLarge)
     if(plan.contacts.isEmpty()) Text("No contacts saved.")
     plan.contacts.forEach {contact ->
         OutlinedCard(Modifier.fillMaxWidth()) {
@@ -74,7 +92,7 @@ fun QuickResponsePlan(plan:EmergencyPlan,locations:LocationDirectory,maps:MapCat
         }
     }
     HorizontalDivider()
-    Text("Fallback arrangements",style=MaterialTheme.typography.titleLarge)
+    Text("Fallback arrangements",modifier=Modifier.bringIntoViewRequester(sections[5]),style=MaterialTheme.typography.titleLarge)
     val arrangements=plan.arrangements.filter {it.instructions.isNotBlank()}.sortedBy {it.tier.ordinal}
     if(arrangements.isEmpty()) Text("No fallback arrangements saved.")
     arrangements.forEach {
