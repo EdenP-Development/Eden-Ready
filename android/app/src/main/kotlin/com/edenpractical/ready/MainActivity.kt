@@ -53,6 +53,15 @@ class MainActivity : ComponentActivity() {
     private fun load(){
         val dir=filesDir
         WorkspaceOwner.worker.execute {
+            val recovery=ImportTransaction(AndroidImportBackend(dir)).recover()
+            if(recovery==ImportTransaction.Status.BLOCKED) {
+                main.post { if(!isDestroyed) {
+                    writable=false;mapWritable=false;planWritable=false;locationWritable=false
+                    busy=false
+                    status="Import recovery unavailable. Saved records preserved; access disabled."
+                } }
+                return@execute
+            }
             val result=WorkspaceOwner.get(dir).read()
             val loadedMaps=WorkspaceOwner.maps(dir).read()
             val loadedPlans=WorkspaceOwner.plans(dir).read()
@@ -68,7 +77,7 @@ class MainActivity : ComponentActivity() {
                     loadedLocations.value.locations.all { l -> book.entries.any { it.id==l.workspaceId } }
                 if(locationWritable) locations=loadedLocations.value
                 busy=false
-                status=if(!writable) "Workspace record unavailable. Original preserved; editing disabled." else "Workspaces ready"
+                status=if(!writable) "Workspace record unavailable. Original preserved; editing disabled." else if(recovery==ImportTransaction.Status.RECOVERED) "Import recovered. Workspaces ready" else "Workspaces ready"
             } }
         }
     }
