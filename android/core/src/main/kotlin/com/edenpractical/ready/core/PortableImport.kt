@@ -71,8 +71,9 @@ object PortableImport {
             MapCatalog(existing.maps.documents+newMaps,existing.maps.selections+mapSelection),
             LocationDirectory(existing.locations.locations+newLocations))
         // Existing LocalStore payload capacity must not be exceeded.
-        listOf(WorkspaceCodec.encode(result.book),PlanCatalogCodec.encode(result.plans),MapCatalogCodec.encode(result.maps),
-            LocationDirectoryCodec.encode(result.locations)).forEach {require(it.toByteArray(Charsets.UTF_8).size<=PortableEnvelope.MAX_SECTION)}
+        require(("eden-local\n1\n"+WorkspaceCodec.encode(result.book)).toByteArray(Charsets.UTF_8).size<=65536)
+        listOf(PlanCatalogCodec.encode(result.plans),MapCatalogCodec.encode(result.maps),
+            LocationDirectoryCodec.encode(result.locations)).forEach {require(("eden-local\n1\n"+it).toByteArray(Charsets.UTF_8).size<=1048576)}
         return result
     }
 }
