@@ -66,6 +66,8 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
             if(page == "Home") {
                 Button(onClick={responsePlanId=null;page="Quick Response"},enabled=selected!=null && planAvailable && persistedPlans!=null,
                     modifier=Modifier.fillMaxWidth().heightIn(min=64.dp)){Text("Quick Response")}
+                OutlinedButton(onClick={page="Export"},enabled=selected!=null && !busy,
+                    modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Prepare export")}
                 Text("Your workspaces", style = MaterialTheme.typography.titleLarge)
                 if(book.entries.isEmpty()) Text("Create your first workspace.")
                 book.entries.forEach { w ->
@@ -115,7 +117,10 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
                         OutlinedButton(onClick={geographic=true},enabled=!geographic){Text("Saved locations")}
                     }
                 }
-                if(page=="Maps" && selected!=null && geographic) {
+                if(page=="Export" && selected!=null) {
+                    PortableExportPreview(book,selected.id,plans,maps,locations,!busy && persistedPlans!=null &&
+                        persistedMaps!=null && persistedLocations!=null && planAvailable && mapAvailable && locationAvailable)
+                } else if(page=="Maps" && selected!=null && geographic) {
                     if(!locationAvailable) Text("Location record unavailable. Original preserved; editing disabled.")
                     else LocationDirectoryEditor(book,selected.id,locations,writable && !busy,persistedLocations!=null,::saveLocation)
                 } else if(page=="Plans" && selected!=null) {
