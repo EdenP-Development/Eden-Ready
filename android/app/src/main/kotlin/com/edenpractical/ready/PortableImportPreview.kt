@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PortableImportPreview() {
+internal fun PortableImportPreview(canImport:Boolean=false,onImportCopy:((ByteArray,String,(Boolean)->Unit)->Unit)?=null) {
     val context=LocalContext.current
     val engineering=(context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)!=0 &&
         context.packageName=="com.edenpractical.ready.debug"
@@ -68,6 +68,23 @@ internal fun PortableImportPreview() {
         Text("Locations: "+s.locations.locations.size)
         s.locations.locations.forEach {Text(it.name)}
         Text("No links, contact actions or map applications are opened automatically.")
-        Text("Persistent import is not enabled. Existing information is unchanged.")
+        var name by remember(r){mutableStateOf(s.book.entries.single().name)}
+        var confirm by remember(r){mutableStateOf(false)}
+        OutlinedTextField(value=name,onValueChange={if(it.length<=80 && it.none(Char::isISOControl))name=it},
+            label={Text("New workspace name")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth())
+        Text("Creates a separate copy. Existing workspaces are not replaced. Importing again creates another copy.")
+        Button(enabled=canImport && onImportCopy!=null && !busy && name.isNotBlank(),onClick={confirm=true},
+            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Import as independent workspace")}
+        if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Import independent workspace?")},
+            text={Text("Create a new workspace named "+name+" using the reviewed synthetic package? Existing workspaces will not be overwritten.")},
+            confirmButton={TextButton(enabled=canImport && !busy,onClick={
+                confirm=false;busy=true
+                onImportCopy?.invoke(r.bytesForImport(),name.trim()){ok->
+                    busy=false
+                    reviewed=null
+                    notice=if(ok)"Independent workspace imported." else "Import not confirmed. Check workspace status."
+                }
+            }){Text("Confirm import")}},dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})
+        if(!canImport || onImportCopy==null)Text("Persistent import currently unavailable.")
     }
 }
