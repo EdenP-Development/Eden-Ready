@@ -58,7 +58,7 @@ class EmergencyPlan(val id:String,val workspaceId:String,val title:String,
     }
     fun removeContact(contactId:String):EmergencyPlan {
         require(contacts.any {it.id==contactId})
-        return EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts.filterNot {it.id==contactId},assembly)
+        return EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts.filterNot {it.id==contactId},assembly,links)
     }
     fun withAssembly(value:PlanAssembly)=EmergencyPlan(id,workspaceId,title,hazard,notes,arrangements,contacts,value,links)
     fun withLinks(value:PlanLinks,locations:LocationDirectory,maps:MapCatalog):EmergencyPlan {
