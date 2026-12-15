@@ -215,6 +215,49 @@ try:
     finally:
         shell("svc","wifi","enable" if wifi=="1" else "disable")
         shell("svc","data","enable" if mobile=="1" else "disable")
+    # Synthetic pending journal, with two records already replaced. Only on the
+    # guarded disposable emulator, while the application process is stopped.
+    # The actual native startup path must complete the remaining two writes.
+    import hashlib
+    stop()
+    def put_fixture(path, data, exclusive=False):
+        cmd="umask 077; "+("set -C; " if exclusive else "")+"cat > "+path
+        subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"sh","-c","'"+cmd+"'"],
+                       input=data,check=True,timeout=30)
+    def b64(data):
+        return base64.urlsafe_b64encode(data).rstrip(b"=")
+    second_wid="f86ee06b-7d9b-4eac-b1f9-ecae9cbd53b2"
+    second_label=b64(b"Synthetic Recovered").decode()
+    new_workspace=expected+f"\n{second_wid}|RESIDENCE|{second_label}".encode()
+    new_plan_id="f86ee06b-7d9b-4eac-b1f9-ecae9cbd53b3"
+    new_map_id="f86ee06b-7d9b-4eac-b1f9-ecae9cbd53b4"
+    new_location_id="f86ee06b-7d9b-4eac-b1f9-ecae9cbd53b5"
+    # Preserve the original selected workspace and append valid synthetic data.
+    new_plan=saved_plan+f"\nP|{new_plan_id}|{second_wid}|{b64(b'RecoveredPlan').decode()}||".encode()
+    new_map=saved+f"\nM|{new_map_id}|{second_wid}|{b64(b'RecoveredMap').decode()}".encode()
+    new_location=saved_location+f"\nL|{new_location_id}|{second_wid}|{b64(b'RecoveredShelter').decode()}|SHELTER||||".encode()
+    entries=(("WORKSPACE",expected,new_workspace),("PLANS",saved_plan,new_plan),
+             ("MAPS",saved,new_map),("LOCATIONS",saved_location,new_location))
+    body=b"\n".join(name.encode()+b"|"+b64(before)+b"|"+b64(after) for name,before,after in entries)
+    journal=b"eden-import-journal-v1\n"+b64(hashlib.sha256(body).digest())+b"\n"+body
+    for suffix in ("",".bak",".new"):
+        probe=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e","files/import.journal"+suffix],
+                             capture_output=True,timeout=30)
+        if probe.returncode!=1 or probe.stderr.strip(): raise RuntimeError("Existing journal; refusing fixture")
+    put_fixture("files/import.journal",journal,exclusive=True)
+    put_fixture("files/workspaces.record",new_workspace)
+    put_fixture("files/plans.record",new_plan)
+    launch()
+    node("Import recovered. Workspaces ready")
+    node("Synthetic Recovered · Residence")
+    assert record()==new_workspace and plan_record()==new_plan
+    assert map_record()==new_map and location_record()==new_location
+    stop()
+    launch()
+    node("Workspaces ready")
+    assert record()==new_workspace and plan_record()==new_plan
+    assert map_record()==new_map and location_record()==new_location
+    print("IMPORT_COLD_RESTART PASS: pending journal recovered all four records; repeat restart preserved exact bytes",flush=True)
     print("LOCATION_COLD_RESTART PASS: UI-created address and coordinates reopened after real process stop; all four records retained exactly",flush=True)
     print("PLAN_COLD_RESTART PASS: UI-created and edited plan reopened after real process stop; exact plan, map and workspace bytes retained",flush=True)
     print("MAP_COLD_RESTART PASS: UI-created map with exit geometry reopened after real process stop; exact bytes retained",flush=True)
