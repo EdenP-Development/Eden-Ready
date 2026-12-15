@@ -306,7 +306,7 @@ try:
     while time.monotonic()<deadline:
         nodes=picker_nodes()
         names=[n.get("text","") for n in nodes]
-        filename=next((t for t in names if re.fullmatch(r"EdenReady-[0-9a-f]{8}\\.edenready",t)),None)
+        filename=next((n.get("text") for n in nodes if n.get("resource-id")=="android:id/title" and re.fullmatch(r"EdenReady-[0-9a-f]{8}[.]edenready",n.get("text",""))),None)
         if filename: break
         time.sleep(.5)
     if not filename:
@@ -321,9 +321,9 @@ try:
     probe=subprocess.run(["adb","-s",SERIAL,"shell","test","-e",target],capture_output=True,timeout=30)
     assert probe.returncode==1 and not probe.stderr.strip(), "Existing destination; refusing overwrite"
     try:
-        tap_node("Save")
-    except RuntimeError:
         tap_node("SAVE")
+    except RuntimeError:
+        tap_node("Save")
     for _ in range(5):
         shell("input","swipe",str(w//2),str(h//3),str(w//2),str(h*3//4),"350")
     node("Package saved and verified.")
