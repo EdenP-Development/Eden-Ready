@@ -249,7 +249,8 @@ class MainActivity : ComponentActivity() {
             }}
         }
     }
-    private lateinit var exportOperation:ExportOperation
+    internal lateinit var exportOperation:ExportOperation
+        private set
     private val exportPicker=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) {uri->
         exportOperation.result(uri,applicationContext.contentResolver,
             packageName=="com.edenpractical.ready.debug" &&
