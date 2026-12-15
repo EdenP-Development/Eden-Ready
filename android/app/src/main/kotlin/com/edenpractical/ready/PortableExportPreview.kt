@@ -63,8 +63,8 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
     }
     PortableEnvelope.Scope.entries.forEach {option->
         Row {
-            RadioButton(selected=scope==option,onClick={scope=option;invalidate()})
-            TextButton(onClick={scope=option;invalidate()}) {
+            RadioButton(selected=scope==option,enabled=!saving,onClick={scope=option;invalidate()})
+            TextButton(enabled=!saving,onClick={scope=option;invalidate()}) {
                 Text(if(option==PortableEnvelope.Scope.SELECTED_PLANS) "Selected emergency plans" else "Entire workspace")
             }
         }
@@ -73,7 +73,7 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
     if(scope==PortableEnvelope.Scope.SELECTED_PLANS) {
         if(available.isEmpty())Text("No saved plans in this workspace.")
         available.forEach {p->
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(value=p.id in chosen,role=Role.Checkbox,onValueChange={checked->
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(value=p.id in chosen,role=Role.Checkbox,enabled=!saving,onValueChange={checked->
                 chosen=if(checked)chosen+p.id else chosen-p.id;invalidate()
             })) {
                 Checkbox(checked=p.id in chosen,onCheckedChange=null)
@@ -82,9 +82,9 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
         }
     }
     OutlinedTextField(value=source,onValueChange={if(it.length<=160 && it.none(Char::isISOControl)){source=it;invalidate()}},
-        label={Text("Prepared by (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        label={Text("Prepared by (optional)")},enabled=!saving,singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(value=revision,onValueChange={if(it.length<=80 && it.none(Char::isISOControl)){revision=it;invalidate()}},
-        label={Text("Revision (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        label={Text("Revision (optional)")},enabled=!saving,singleLine=true,modifier=Modifier.fillMaxWidth())
     Button(onClick={
         invalidate()
         val result=runCatching {
@@ -95,7 +95,7 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
         }
         preview=result.getOrNull()
         if(preview==null)error="Unable to prepare package. Review selected plans and linked resources."
-    },enabled=scope==PortableEnvelope.Scope.WORKSPACE || (chosen.isNotEmpty() && chosen.all {id->available.any {it.id==id}}),
+    },enabled=!saving && (scope==PortableEnvelope.Scope.WORKSPACE || (chosen.isNotEmpty() && chosen.all {id->available.any {it.id==id}})),
         modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Preview package")}
     if(error.isNotEmpty())Text(error)
     preview?.let {reviewed->
