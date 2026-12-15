@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.edenpractical.ready.core.*
 
@@ -51,10 +52,11 @@ fun QuickResponsePlan(plan:EmergencyPlan,locations:LocationDirectory,maps:MapCat
     if(plan.hazard.isNotBlank()) Text(plan.hazard)
     Text("Saved plan • read only. Suitability is not verified.")
     Text("Jump to",modifier=Modifier.bringIntoViewRequester(menu),style=MaterialTheme.typography.titleMedium)
-    listOf("Instructions","Accountability","Locations","Map","Contacts","Fallbacks").chunked(2).forEachIndexed {rowIndex,labels ->
+    val labelsPerRow=if(LocalDensity.current.fontScale>=1.5f) 1 else 2
+    listOf("Instructions","Accountability","Locations","Map","Contacts","Fallbacks").chunked(labelsPerRow).forEachIndexed {rowIndex,labels ->
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             labels.forEachIndexed {columnIndex,label ->
-                OutlinedButton(onClick={scope.launch {sections[rowIndex*2+columnIndex].bringIntoView()}},
+                OutlinedButton(onClick={scope.launch {sections[rowIndex*labelsPerRow+columnIndex].bringIntoView()}},
                     modifier=Modifier.weight(1f).heightIn(min=56.dp)) {Text(label)}
             }
         }
@@ -77,11 +79,13 @@ fun QuickResponsePlan(plan:EmergencyPlan,locations:LocationDirectory,maps:MapCat
         if(locationAvailable) plan.resolvePrimary(locations) else null)
     ResponseLocation("Alternate location",plan.links.alternateLocationId,
         if(locationAvailable) plan.resolveAlternate(locations) else null)
+    ReturnToShortcuts()
     HorizontalDivider()
     Text("Emergency map",modifier=Modifier.bringIntoViewRequester(sections[3]),style=MaterialTheme.typography.titleLarge)
     val drawing=if(mapAvailable) plan.resolveMap(maps) else null
     if(drawing!=null) MapStudioCanvas(drawing,persistent=true,saving=false,onChange=null)
     else Text(if(plan.links.mapId==null) "No map linked." else "Linked map unavailable.")
+    ReturnToShortcuts()
     HorizontalDivider()
     Text("Emergency contacts",modifier=Modifier.bringIntoViewRequester(sections[4]),style=MaterialTheme.typography.titleLarge)
     if(plan.contacts.isEmpty()) Text("No contacts saved.")
@@ -97,6 +101,7 @@ fun QuickResponsePlan(plan:EmergencyPlan,locations:LocationDirectory,maps:MapCat
             }
         }
     }
+    ReturnToShortcuts()
     HorizontalDivider()
     Text("Fallback arrangements",modifier=Modifier.bringIntoViewRequester(sections[5]),style=MaterialTheme.typography.titleLarge)
     val arrangements=plan.arrangements.filter {it.instructions.isNotBlank()}.sortedBy {it.tier.ordinal}
