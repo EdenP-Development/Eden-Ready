@@ -67,4 +67,16 @@ class PortableExportPreviewTest {
         compose.onNodeWithText("Saved records unavailable. Export preview disabled.").assertExists()
         compose.onNodeWithText("Preview package").assertDoesNotExist()
     }
+    @Test fun explicitConfirmationCanBeCancelledWithoutSaving() {
+        show()
+        click("Weather response")
+        click("Preview package")
+        click("Save test package")
+        compose.onNodeWithText("Save unencrypted test package?").assertExists()
+        compose.onNodeWithText("Anyone with access to this file",substring=true).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Save unencrypted test package?").assertDoesNotExist()
+        compose.onNodeWithText("Save test package").assertIsEnabled()
+        compose.onNodeWithText("Package saved and verified.").assertDoesNotExist()
+    }
 }
