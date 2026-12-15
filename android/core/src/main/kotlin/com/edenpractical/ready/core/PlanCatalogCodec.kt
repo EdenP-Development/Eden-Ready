@@ -25,6 +25,10 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
                     .append(enc(c.responsibility)).append('|').append(enc(c.backup)).append('|').append(enc(c.notes))
                 if(c.email.isNotEmpty()) append('|').append(enc(c.email))
             }
+            if(p.links!=PlanLinks()) {
+                append("\nL|").append(p.links.primaryLocationId.orEmpty()).append('|')
+                    .append(p.links.alternateLocationId.orEmpty()).append('|').append(p.links.mapId.orEmpty())
+            }
             if(p.assembly!=PlanAssembly()) {
                 val a=p.assembly
                 append("\nG|").append(enc(a.primary)).append('|').append(enc(a.alternate))
@@ -44,15 +48,17 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
         var arrangements=mutableListOf<PlanArrangement>()
         var contacts=mutableListOf<PlanContact>()
         var assembly:PlanAssembly?=null
+        var links:PlanLinks?=null
         var selecting=false
         fun flush() {
             val h=header ?: return
-            plans.add(EmergencyPlan(h[1],h[2],dec(h[3]),dec(h[4]),dec(h[5]),arrangements,contacts,assembly ?: PlanAssembly()))
+            plans.add(EmergencyPlan(h[1],h[2],dec(h[3]),dec(h[4]),dec(h[5]),arrangements,contacts,assembly ?: PlanAssembly(),links ?: PlanLinks()))
             require(plans.size<=200)
             header=null
             arrangements=mutableListOf()
             contacts=mutableListOf()
             assembly=null
+            links=null
         }
         for(line in lines.drop(1)) {
             val f=line.split('|')
@@ -65,6 +71,10 @@ object PlanCatalogCodec: ValueCodec<PlanCatalog> {
                 "C" -> {
                     require(!selecting && header!=null && f.size in 8..9 && contacts.size<100)
                     contacts.add(PlanContact(f[1],dec(f[2]),dec(f[3]),dec(f[4]),dec(f[5]),dec(f[6]),dec(f[7]),if(f.size==9) dec(f[8]) else ""))
+                }
+                "L" -> {
+                    require(!selecting && header!=null && f.size==4 && links==null)
+                    links=PlanLinks(f[1].ifEmpty {null},f[2].ifEmpty {null},f[3].ifEmpty {null})
                 }
                 "G" -> {
                     require(!selecting && header!=null && f.size==5 && assembly==null)
