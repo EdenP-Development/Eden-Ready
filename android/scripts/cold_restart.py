@@ -189,35 +189,44 @@ try:
     assert plan_record()==saved_plan
     assert map_record()==saved
     assert record()==expected
-    # Verify actual local response access with emulator radios disabled.
-    # Restore the fixture's original radio settings even on assertion failure.
-    wifi=shell("settings","get","global","wifi_on")
-    mobile=shell("settings","get","global","mobile_data")
-    assert wifi in ("0","1") and mobile in ("0","1")
+    # Keep offline acceptance mandatory, but defer a failure until after independent sharing checks.
+    offline_error=None
     try:
-        shell("svc","wifi","disable")
-        shell("svc","data","disable")
-        deadline=time.monotonic()+60
-        while time.monotonic()<deadline:
-            if shell("settings","get","global","wifi_on")=="0" and shell("settings","get","global","mobile_data")=="0": break
+        # Verify actual local response access with emulator radios disabled.
+        # Restore the fixture's original radio settings even on assertion failure.
+        wifi=shell("settings","get","global","wifi_on")
+        mobile=shell("settings","get","global","mobile_data")
+        assert wifi in ("0","1") and mobile in ("0","1")
+        try:
             shell("svc","wifi","disable")
             shell("svc","data","disable")
-            time.sleep(1)
-        assert shell("settings","get","global","wifi_on")=="0"
-        assert shell("settings","get","global","mobile_data")=="0", "Radio disable not confirmed: "+shell("settings","get","global","mobile_data")
-        stop()
-        launch()
-        node("Workspaces ready")
-        tap_node("Quick Response")
-        tap_node("RestartPlan")
-        node("SyntheticWeather")
-        node("No instructions saved.",scroll=True)
-        assert record()==expected and map_record()==saved
-        assert plan_record()==saved_plan and location_record()==saved_location
-        print("OFFLINE_RESPONSE PASS: saved plan opened after cold restart with Wi-Fi and mobile data disabled; no record changes",flush=True)
-    finally:
-        shell("svc","wifi","enable" if wifi=="1" else "disable")
-        shell("svc","data","enable" if mobile=="1" else "disable")
+            deadline=time.monotonic()+60
+            while time.monotonic()<deadline:
+                if shell("settings","get","global","wifi_on")=="0" and shell("settings","get","global","mobile_data")=="0": break
+                shell("svc","wifi","disable")
+                shell("svc","data","disable")
+                time.sleep(1)
+            assert shell("settings","get","global","wifi_on")=="0"
+            assert shell("settings","get","global","mobile_data")=="0", "Radio disable not confirmed: "+shell("settings","get","global","mobile_data")
+            stop()
+            launch()
+            node("Workspaces ready")
+            tap_node("Quick Response")
+            tap_node("RestartPlan")
+            node("SyntheticWeather")
+            node("No instructions saved.",scroll=True)
+            assert record()==expected and map_record()==saved
+            assert plan_record()==saved_plan and location_record()==saved_location
+            print("OFFLINE_RESPONSE PASS: saved plan opened after cold restart with Wi-Fi and mobile data disabled; no record changes",flush=True)
+        finally:
+            shell("svc","wifi","enable" if wifi=="1" else "disable")
+            shell("svc","data","enable" if mobile=="1" else "disable")
+    except Exception as exc:
+        offline_error=exc
+        print("OFFLINE_RESPONSE FAIL (deferred):",repr(exc),flush=True)
+    # Never proceed with a potentially modified storage baseline.
+    assert record()==expected and map_record()==saved
+    assert plan_record()==saved_plan and location_record()==saved_location
     # Synthetic pending journal, with two records already replaced. Only on the
     # guarded disposable emulator, while the application process is stopped.
     # The actual native startup path must complete the remaining two writes.
@@ -409,6 +418,9 @@ try:
     print("PLAN_COLD_RESTART PASS: UI-created and edited plan reopened after real process stop; exact plan, map and workspace bytes retained",flush=True)
     print("MAP_COLD_RESTART PASS: UI-created map with exit geometry reopened after real process stop; exact bytes retained",flush=True)
     print("COLD_RESTART PASS: seeded synthetic workspace reopened after real process stop; exact bytes retained",flush=True)
+    if offline_error is not None:
+        raise RuntimeError("Mandatory offline response acceptance failed; sharing results above are independent") from offline_error
+
 finally:
     shell("am","force-stop",PACKAGE)
     shell("rm","-f",XML)
