@@ -7,8 +7,10 @@ import java.io.OutputStream
 /** Success requires exact readback, including EOF; caller owns explicit destination consent. */
 internal object PortableDocumentWriter {
     fun write(reviewed:ReviewedExport,openOutput:()->OutputStream?,openInput:()->InputStream?):Boolean =
+        writeExact(reviewed.bytesForSave(),openOutput,openInput)
+
+    internal fun writeExact(expected:ByteArray,openOutput:()->OutputStream?,openInput:()->InputStream?):Boolean =
         runCatching {
-            val expected=reviewed.bytesForSave()
             requireNotNull(openOutput()).use {it.write(expected)}
             requireNotNull(openInput()).use {input->
                 val buffer=ByteArray(expected.size+1)
