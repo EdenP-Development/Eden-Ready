@@ -76,10 +76,21 @@ def top():
 def snapshot():
     result=[]
     for name in ("workspaces","plans","maps","locations"):
-        probe=subprocess.run(["adb","-s",SERIAL,"exec-out","run-as",PACKAGE,"cat","files/"+name+".record"],capture_output=True,timeout=30)
-        if probe.returncode==0: result.append(probe.stdout)
+        path="files/"+name+".record"
+        # exec-out can return zero even when the remote cat fails; check
+        # existence using adb shell, which propagates remote exit status.
+        for suffix in ("",".bak",".new"):
+            probe=subprocess.run(["adb","-s",SERIAL,"shell","run-as",PACKAGE,"test","-e",path+suffix],capture_output=True,timeout=30)
+            assert probe.returncode in (0,1) and not probe.stderr.strip() and not probe.stdout.strip(), "Unexpected record existence probe"
+            if suffix:
+                assert probe.returncode==1, "Unexpected record sidecar"
+            else:
+                exists=probe.returncode==0
+        if exists:
+            data=adb("exec-out","run-as",PACKAGE,"cat",path)
+            assert data.startswith(b"eden-local\n1\n"), "Unexpected record content"
+            result.append(data)
         else:
-            assert b"No such file" in probe.stderr or b"No such file" in probe.stdout, "Unexpected record read error"
             result.append(None)
     return tuple(result)
 path=Path("android/build/er06-transfer/received.edenready")
@@ -90,7 +101,9 @@ target="/sdcard/Download/received.edenready"
 probe=subprocess.run(["adb","-s",SERIAL,"shell","test","-e",target],capture_output=True,timeout=30)
 assert probe.returncode==1 and not probe.stderr.strip()
 stop()
-assert snapshot()==(None,None,None,None), "Receiver not fresh"
+initial=snapshot()
+print("RECEIVER_BASELINE:",[None if x is None else len(x) for x in initial],flush=True)
+assert initial==(None,None,None,None), "Receiver not fresh"
 adb("push",str(path),target)
 assert adb("exec-out","cat",target)==raw
 wifi=shell("settings","get","global","wifi_on")
