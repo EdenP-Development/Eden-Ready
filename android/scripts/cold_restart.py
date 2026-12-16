@@ -450,11 +450,29 @@ try:
     tap_node("Preview package",scroll=True)
     tap_node("Protect test package",scroll=True)
     secret="SyntheticPassphrase01"
-    tap_node("Sharing passphrase")
-    shell("input","text",secret)
-    tap_node("Repeat passphrase")
-    shell("input","text",secret)
-    shell("input","keyevent","4")
+    # Labels may be separate accessibility nodes. Focus the actual editable
+    # field by its index, dismiss the IME between fields, and verify focus
+    # and masked length before proceeding. Never print entered characters.
+    def enter_secret(index,value,expected_count):
+        fields=[n for n in picker_nodes() if n.get("class")=="android.widget.EditText"]
+        assert len(fields)==expected_count, "Password field count mismatch"
+        bounds=list(map(int,re.findall(r"\d+",fields[index].get("bounds",""))))
+        assert len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]
+        shell("input","tap",str((bounds[0]+bounds[2])//2),str((bounds[1]+bounds[3])//2))
+        deadline=time.monotonic()+10
+        while time.monotonic()<deadline:
+            fields=[n for n in picker_nodes() if n.get("class")=="android.widget.EditText"]
+            if len(fields)==expected_count and fields[index].get("focused")=="true": break
+            time.sleep(.25)
+        else:
+            raise RuntimeError("Password field focus not established")
+        shell("input","text",value)
+        shell("input","keyevent","4")
+        fields=[n for n in picker_nodes() if n.get("class")=="android.widget.EditText"]
+        assert len(fields)==expected_count
+        assert fields[index].get("text","").count("•")==len(value), "Masked input length mismatch"
+    enter_secret(0,secret,2)
+    enter_secret(1,secret,2)
     assert node("Protect package").get("enabled")=="true"
     tap_node("Protect package")
     top()
@@ -496,9 +514,7 @@ try:
     node("Encrypted file selected. Enter sharing passphrase.")
     def unlock_with(value):
         tap_node("Enter sharing passphrase",scroll=True)
-        tap_node("Sharing passphrase")
-        shell("input","text",value)
-        shell("input","keyevent","4")
+        enter_secret(0,value,1)
         assert node("Unlock package").get("enabled")=="true"
         tap_node("Unlock package")
         top()
