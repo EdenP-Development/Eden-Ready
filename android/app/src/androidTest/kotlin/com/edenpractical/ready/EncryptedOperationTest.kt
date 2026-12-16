@@ -30,6 +30,35 @@ class EncryptedOperationTest {
         }
         fail("Encrypted operation did not complete")
     }
+    @Test fun measureAuthenticatedPackageOperations() {
+        val raw=reviewed().bytesForSave()
+        val secret=password()
+        try {
+            repeat(3) { sample->
+                val start=SystemClock.elapsedRealtimeNanos()
+                val encoded=EncryptedPackage.encrypt(raw,secret)
+                val encryptedAt=SystemClock.elapsedRealtimeNanos()
+                val decoded=EncryptedPackage.decrypt(encoded,secret)
+                val decryptedAt=SystemClock.elapsedRealtimeNanos()
+                try {
+                    assertArrayEquals(raw,decoded)
+                    val wrong="synthetic-operation-02".toCharArray()
+                    val wrongStart=SystemClock.elapsedRealtimeNanos()
+                    try {
+                        assertTrue(runCatching {EncryptedPackage.decrypt(encoded,wrong)}.isFailure)
+                    } finally {wrong.fill('\u0000')}
+                    val rejectedAt=SystemClock.elapsedRealtimeNanos()
+                    // Synthetic test only; no plaintext, keys, passwords or device identifiers.
+                    android.util.Log.i("EdenCryptoPerf",
+                        "CRYPTO_PERF api="+android.os.Build.VERSION.SDK_INT+
+                        " sample="+(sample+1)+" bytes="+raw.size+
+                        " encrypt_ms="+((encryptedAt-start)/1000000)+
+                        " decrypt_ms="+((decryptedAt-encryptedAt)/1000000)+
+                        " reject_ms="+((rejectedAt-wrongStart)/1000000))
+                } finally {decoded.fill(0)}
+            }
+        } finally {raw.fill(0);secret.fill('\u0000')}
+    }
     @Test fun encryptedPreparationAndWriteSurviveRecreationWithoutPlaintextFallback() {
         val source=reviewed()
         val secret=password()

@@ -48,8 +48,12 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
+            adb logcat -c
             gradle -p android :app:connectedDebugAndroidTest
-            python android/scripts/verify_tests.py android/app/build/outputs/androidTest-results/connected/debug 57
+            adb logcat -d -s EdenCryptoPerf:I '*:S' > /tmp/eden-crypto-perf.txt
+            cat /tmp/eden-crypto-perf.txt
+            test "$(grep -c 'CRYPTO_PERF api=' /tmp/eden-crypto-perf.txt)" = 3
+            python android/scripts/verify_tests.py android/app/build/outputs/androidTest-results/connected/debug 58
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             export ANDROID_SERIAL="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}')"
             EDEN_DISPOSABLE_CI=1 python android/scripts/cold_restart.py
@@ -97,7 +101,11 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
+            adb logcat -c
             gradle -p android :app:connectedDebugAndroidTest
-            python android/scripts/verify_tests.py android/app/build/outputs/androidTest-results/connected/debug 57
+            adb logcat -d -s EdenCryptoPerf:I '*:S' > /tmp/eden-crypto-perf.txt
+            cat /tmp/eden-crypto-perf.txt
+            test "$(grep -c 'CRYPTO_PERF api=' /tmp/eden-crypto-perf.txt)" = 3
+            python android/scripts/verify_tests.py android/app/build/outputs/androidTest-results/connected/debug 58
             test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 26
             echo "MINIMUM_API PASS: full Android instrumentation on API26"
