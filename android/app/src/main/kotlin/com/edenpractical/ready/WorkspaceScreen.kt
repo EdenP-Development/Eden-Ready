@@ -65,7 +65,7 @@ fun WorkspaceScreen(book: WorkspaceBook, busy: Boolean, writable: Boolean, statu
             Text("Eden Ready", style = MaterialTheme.typography.headlineMedium)
             Text("Engineering preview — synthetic workspaces only")
             Text(status)
-            if(page!="Export" && exportOperation!=null) {
+            if(page!="Export" && page!="Quick Response" && exportOperation!=null) {
                 if(exportOperation.saving)Text("Package export in progress")
                 else if(exportOperation.notice.isNotEmpty())Text(exportOperation.notice)
             }

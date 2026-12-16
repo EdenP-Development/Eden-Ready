@@ -32,13 +32,32 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
     val controller=operation ?: localOperation
     val saving=controller.saving
     var confirm by remember {mutableStateOf(false)}
+    var protect by remember(preview) {mutableStateOf(false)}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {uri->
         localOperation.result(uri,context.applicationContext.contentResolver,engineering)
     }
-    fun invalidate(){preview=null;error="";confirm=false;controller.clearNotice()}
+    fun invalidate(){preview=null;error="";confirm=false;protect=false;controller.clearNotice()}
     if(controller.notice.isNotEmpty())Text(controller.notice)
     Text("Preparedness package",style=MaterialTheme.typography.titleLarge)
     Text("Choose what to include. Previewing does not change saved records.")
+    if(engineering && controller.preparedEncrypted!=null) {
+        Text("Protected test package ready — "+controller.preparedEncrypted!!.byteCount+" bytes.")
+        Text("This is the exact previously reviewed snapshot, not a new export of current workspace contents. Choose a trusted destination; cloud providers may appear in the system picker.")
+        Button(enabled=!saving,onClick={
+            if(controller.beginEncrypted()) {
+                val filename="EdenReady-Protected-"+UUID.randomUUID().toString().take(8)+".edenready"
+                try {if(onDestination!=null)onDestination(filename) else picker.launch(filename)}
+                catch(_:Exception){controller.launchFailed()}
+            }
+        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Save encrypted test package")}
+        OutlinedButton(enabled=!saving,onClick={controller.discardEncrypted();invalidate()},
+            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Discard encrypted package")}
+        return
+    }
+    if(saving) {
+        Text("Package operation in progress")
+        return
+    }
     if(!enabled) {
         Text("Saved records unavailable. Export preview disabled.")
         return
@@ -100,6 +119,13 @@ internal fun PortableExportPreview(book:WorkspaceBook,workspaceId:String,plans:P
         Text("Packages may contain private addresses, phone numbers, email, notes, layouts and emergency instructions.")
         Text("Shared copies cannot be remotely recalled.")
         if(engineering) {
+            Text("Engineering sharing — synthetic information only.")
+            Button(onClick={protect=true},enabled=!saving,
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Protect test package")}
+            if(protect)PackagePasswordDialog(true,onDismiss={protect=false},onSubmit={password->
+                protect=false
+                controller.prepareEncrypted(reviewed,password)
+            })
             Text("Engineering export only. Unencrypted file — synthetic information only.")
             Button(onClick={confirm=true},enabled=!saving,
                 modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Save test package")}

@@ -24,10 +24,18 @@ internal fun PortableImportPreview(canImport:Boolean=false,onImportCopy:((ByteAr
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {uri->
         localOperation.result(uri,context.applicationContext.contentResolver,engineering)
     }
+    var unlock by remember(controller.locked){mutableStateOf(false)}
     Text("Open preparedness package",style=MaterialTheme.typography.titleLarge)
     Text("Review a received package without changing existing workspaces.")
     if(!engineering) {Text("Import disabled until production privacy protection is ready.");return}
     Text("Engineering preview — synthetic packages only. Package integrity does not establish sender authenticity.")
+    Button(enabled=!busy,onClick={
+        if(controller.begin(encrypted=true)) {
+            val types=arrayOf("application/octet-stream","application/*")
+            try {if(onSource!=null)onSource(types) else picker.launch(types)}
+            catch(_:Exception){controller.launchFailed()}
+        }
+    },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Choose encrypted test package")}
     Button(enabled=!busy,onClick={
         if(controller.begin()) {
             val types=arrayOf("application/octet-stream","application/*")
@@ -37,6 +45,15 @@ internal fun PortableImportPreview(canImport:Boolean=false,onImportCopy:((ByteAr
     },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Choose test package")}
     if(busy)Text("Package operation in progress")
     if(notice.isNotEmpty())Text(notice)
+    if(controller.locked!=null && !busy) {
+        Button(onClick={unlock=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Enter sharing passphrase")}
+        OutlinedButton(onClick={unlock=false;controller.discardLocked()},
+            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Discard encrypted selection")}
+        if(unlock)PackagePasswordDialog(false,onDismiss={unlock=false},onSubmit={password->
+            unlock=false
+            controller.unlock(password)
+        })
+    }
     reviewed?.let {r->
         val p=remember(r){r.preview}
         val s=p.snapshot
