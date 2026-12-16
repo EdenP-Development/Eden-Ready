@@ -433,6 +433,120 @@ try:
     print("PLAN_COLD_RESTART PASS: UI-created and edited plan reopened after real process stop; exact plan, map and workspace bytes retained",flush=True)
     print("MAP_COLD_RESTART PASS: UI-created map with exit geometry reopened after real process stop; exact bytes retained",flush=True)
     print("COLD_RESTART PASS: seeded synthetic workspace reopened after real process stop; exact bytes retained",flush=True)
+    # Encrypted UI roundtrip: use the original workspace, never a seeded import.
+    # Password below is public synthetic test data, not a real credential.
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Synthetic Restart · Residence",scroll=True)
+    node("Synthetic Restart · Residence · Selected")
+    def top():
+        for _ in range(8):
+            shell("input","swipe",str(w//12),str(h//3),str(w//12),str(h*3//4),"350")
+    top()
+    baseline=(record(),plan_record(),map_record(),location_record())
+    tap_node("Prepare export",scroll=True)
+    tap_node("Entire workspace",scroll=True)
+    tap_node("Preview package",scroll=True)
+    tap_node("Protect test package",scroll=True)
+    secret="SyntheticPassphrase01"
+    tap_node("Sharing passphrase")
+    shell("input","text",secret)
+    tap_node("Repeat passphrase")
+    shell("input","text",secret)
+    shell("input","keyevent","4")
+    assert node("Protect package").get("enabled")=="true"
+    tap_node("Protect package")
+    top()
+    node("Encrypted package ready. Choose a destination.")
+    tap_node("Save encrypted test package",scroll=True)
+    deadline=time.monotonic()+25
+    encrypted_name=None
+    while time.monotonic()<deadline:
+        nodes=picker_nodes()
+        encrypted_name=next((n.get("text") for n in nodes if n.get("resource-id")=="android:id/title" and re.fullmatch(r"EdenReady-Protected-[0-9a-f]{8}[.]edenready",n.get("text",""))),None)
+        if encrypted_name: break
+        time.sleep(.5)
+    assert encrypted_name, "Encrypted native filename unavailable"
+    if not any(n.get("text")=="Downloads" for n in nodes):
+        tap_node("Show roots")
+        tap_node("Downloads")
+    encrypted_target="/sdcard/Download/"+encrypted_name
+    probe=subprocess.run(["adb","-s",SERIAL,"shell","test","-e",encrypted_target],capture_output=True,timeout=30)
+    assert probe.returncode==1 and not probe.stderr.strip(), "Existing encrypted destination"
+    tap_node("SAVE")
+    top()
+    node("Package saved and verified.")
+    encrypted_bytes=adb("exec-out","cat",encrypted_target)
+    assert encrypted_bytes.startswith(b"eden-ready-encrypted-v1\n")
+    assert len(encrypted_bytes)>67
+    assert b"eden-ready-package-v1" not in encrypted_bytes
+    assert b"Synthetic Restart" not in encrypted_bytes
+    assert baseline==(record(),plan_record(),map_record(),location_record())
+    print("ENCRYPTED_NATIVE_EXPORT PASS: actual local ciphertext file and unchanged records",flush=True)
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("Open package",scroll=True)
+    tap_node("Choose encrypted test package",scroll=True)
+    if not any(n.get("text")=="Downloads" for n in picker_nodes()):
+        tap_node("Show roots")
+        tap_node("Downloads")
+    tap_node(encrypted_name,scroll=True)
+    node("Encrypted file selected. Enter sharing passphrase.")
+    def unlock_with(value):
+        tap_node("Enter sharing passphrase",scroll=True)
+        tap_node("Sharing passphrase")
+        shell("input","text",value)
+        shell("input","keyevent","4")
+        assert node("Unlock package").get("enabled")=="true"
+        tap_node("Unlock package")
+        top()
+    unlock_with("SyntheticPassphrase02")
+    node("Unable to unlock package. Check the passphrase or file.")
+    assert not any(n.get("text")=="Received information" for n in picker_nodes())
+    assert baseline==(record(),plan_record(),map_record(),location_record())
+    unlock_with(secret)
+    node("Package validated. Review before importing.")
+    assert baseline==(record(),plan_record(),map_record(),location_record())
+    tap_node("Import as independent workspace",scroll=True)
+    tap_node("Cancel")
+    assert baseline==(record(),plan_record(),map_record(),location_record())
+    field=node("Synthetic Restart",scroll=True)
+    assert field.get("class")=="android.widget.EditText"
+    tap_node("Synthetic Restart")
+    assert node("Synthetic Restart").get("focused")=="true"
+    shell("input","keyevent","KEYCODE_MOVE_END")
+    for _ in range(len("Synthetic Restart")):
+        shell("input","keyevent","67")
+    shell("input","text","EncryptedSynthetic")
+    node("EncryptedSynthetic")
+    shell("input","keyevent","4")
+    tap_node("Import as independent workspace",scroll=True)
+    node("Create a new workspace named EncryptedSynthetic using the reviewed synthetic package? Existing workspaces will not be overwritten.")
+    tap_node("Confirm import")
+    top()
+    node("Independent workspace imported")
+    after=(record(),plan_record(),map_record(),location_record())
+    assert after[0].split(b"\n")[:-1]==baseline[0].split(b"\n")
+    encrypted_id,category,name=after[0].split(b"\n")[-1].split(b"|")
+    assert category==b"RESIDENCE" and name==b64(b"EncryptedSynthetic")
+    assert encrypted_id not in baseline[0]
+    for before,current in zip(baseline[1:],after[1:]):
+        assert all(row in current.split(b"\n") for row in before.split(b"\n"))
+        assert encrypted_id in current
+    stop()
+    launch()
+    node("Workspaces ready")
+    tap_node("EncryptedSynthetic · Residence",scroll=True)
+    node("EncryptedSynthetic · Residence · Selected")
+    top()
+    tap_node("Quick Response",scroll=True)
+    tap_node("RestartPlan")
+    node("SyntheticWeather",scroll=True)
+    assert after[1:]==(plan_record(),map_record(),location_record())
+    shell("rm","-f",encrypted_target)
+    print("ENCRYPTED_NATIVE_IMPORT PASS: wrong password rejected, retry authenticated, explicit independent copy preserved originals and reopened response after restart",flush=True)
     if offline_error is not None:
         raise RuntimeError("Mandatory offline response acceptance failed; sharing results above are independent") from offline_error
 
