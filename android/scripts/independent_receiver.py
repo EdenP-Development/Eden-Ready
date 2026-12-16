@@ -112,18 +112,33 @@ airplane=shell("settings","get","global","airplane_mode_on")
 assert wifi in ("0","1") and mobile in ("0","1") and airplane in ("0","1")
 def offline_state():
     return tuple(shell("settings","get","global",key) for key in ("airplane_mode_on","wifi_on","mobile_data"))
+def network_isolated():
+    # A saved mobile-data preference is not a live network. Require airplane
+    # mode, Wi-Fi disabled, an explicit absence of the active default network,
+    # and no registered INTERNET-capable network in ConnectivityService.
+    state=offline_state()
+    dump=shell("dumpsys","connectivity")
+    no_default=bool(re.search(r"(?m)^\\s*Active default network:\\s*none\\s*$",dump,re.I))
+    # Parse only the current network-agent section, not historical events or
+    # outstanding network requests (which legitimately request INTERNET).
+    agents=re.search(r"(?ms)^\\s*Current Networks:\\s*\\n(.*?)(?=^\\s*Network Requests:)",dump)
+    no_internet=agents is not None and not re.search(r"\\bINTERNET\\b",agents.group(1))
+    return state[:2]==("1","0") and no_default and no_internet
+def verify_offline(stage):
+    state=offline_state()
+    dump=shell("dumpsys","connectivity")
+    print("RECEIVER_RADIOS",stage,state,flush=True)
+    print("RECEIVER_CONNECTIVITY",stage,repr(dump[:12000]),flush=True)
+    assert network_isolated(), "Receiver network isolation not confirmed: "+stage
 try:
-    # On a fresh emulator telephony initialization can restore mobile data.
-    # Request system airplane mode in addition to explicitly disabling both radios.
     shell("cmd","connectivity","airplane-mode","enable")
     deadline=time.monotonic()+90
     while time.monotonic()<deadline:
         shell("svc","wifi","disable")
         shell("svc","data","disable")
-        if offline_state()==("1","0","0"): break
+        if network_isolated(): break
         time.sleep(1)
-    print("RECEIVER_RADIOS:",offline_state(),flush=True)
-    assert offline_state()==("1","0","0"), "Receiver radio disable not confirmed"
+    verify_offline("before import")
     launch()
     node("Workspaces ready")
     node("Create your first workspace.")
@@ -160,7 +175,7 @@ try:
     tap_node("RestartPlan")
     node("SyntheticWeather",scroll=True)
     assert snapshot()[1:]==saved[1:]
-    assert offline_state()==("1","0","0"), "Receiver radio state changed"
+    verify_offline("after cold restart")
     print("INDEPENDENT_RECEIVER PASS: separate fresh emulator, exact transferred ciphertext, offline import and cold restart response",flush=True)
 finally:
     shell("cmd","connectivity","airplane-mode","enable" if airplane=="1" else "disable")
