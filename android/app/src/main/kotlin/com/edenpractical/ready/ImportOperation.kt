@@ -16,9 +16,30 @@ class ImportOperation internal constructor() {
     var notice by mutableStateOf("")
         private set
     private var awaitingPicker=false
-    internal fun begin():Boolean {
+    private var encryptedSelection=false
+    internal var locked by mutableStateOf<LockedDocument?>(null)
+        private set
+    internal fun unlock(password:CharArray) {
+        val selected=locked
+        if(busy || selected==null){password.fill('\u0000');return}
+        busy=true;notice="Unlocking package"
+        reader.execute {
+            val result=try {runCatching {selected.unlock(password)}.getOrNull()}
+                finally {password.fill('\u0000')}
+            Handler(Looper.getMainLooper()).post {
+                reviewed=result
+                if(result!=null)locked=null
+                busy=false
+                notice=if(result==null)"Unable to unlock package. Check the passphrase or file." else "Package validated. Review before importing."
+            }
+        }
+    }
+    internal fun discardLocked() {
+        if(!busy){locked=null;notice="Encrypted selection discarded."}
+    }
+    internal fun begin(encrypted:Boolean=false):Boolean {
         if(busy)return false
-        reviewed=null;notice="";busy=true;awaitingPicker=true
+        reviewed=null;locked=null;encryptedSelection=encrypted;notice="";busy=true;awaitingPicker=true
         return true
     }
     internal fun launchFailed() {
@@ -32,7 +53,17 @@ class ImportOperation internal constructor() {
         awaitingPicker=false
         if(uri==null){busy=false;notice="Import selection cancelled.";return}
         if(!engineering){busy=false;notice="Test package reading disabled.";return}
+        val encrypted=encryptedSelection
+        encryptedSelection=false
         reader.execute {
+            if(encrypted) {
+                val selected=runCatching {LockedDocument.read {resolver.openInputStream(uri)}}.getOrNull()
+                Handler(Looper.getMainLooper()).post {
+                    locked=selected;busy=false
+                    notice=if(selected==null)"Encrypted package unavailable." else "Encrypted file selected. Enter sharing passphrase."
+                }
+                return@execute
+            }
             val result=runCatching {ReviewedImport.read {resolver.openInputStream(uri)}}.getOrNull()
             Handler(Looper.getMainLooper()).post {
                 reviewed=result
