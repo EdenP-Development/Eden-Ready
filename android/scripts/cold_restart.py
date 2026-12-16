@@ -561,6 +561,12 @@ try:
     tap_node("RestartPlan")
     node("SyntheticWeather",scroll=True)
     assert after[1:]==(plan_record(),map_record(),location_record())
+    # Export only the verified synthetic ciphertext for the separate CI receiver.
+    from pathlib import Path
+    artifact=Path("android/build/er06-transfer")
+    artifact.mkdir(parents=True,exist_ok=True)
+    (artifact/"received.edenready").write_bytes(encrypted_bytes)
+    (artifact/"received.sha256").write_text(hashlib.sha256(encrypted_bytes).hexdigest()+"\n",encoding="ascii")
     shell("rm","-f",encrypted_target)
     print("ENCRYPTED_NATIVE_IMPORT PASS: wrong password rejected, retry authenticated, explicit independent copy preserved originals and reopened response after restart",flush=True)
     if offline_error is not None:
