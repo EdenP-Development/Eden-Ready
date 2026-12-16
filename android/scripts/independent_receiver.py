@@ -108,15 +108,22 @@ adb("push",str(path),target)
 assert adb("exec-out","cat",target)==raw
 wifi=shell("settings","get","global","wifi_on")
 mobile=shell("settings","get","global","mobile_data")
-assert wifi in ("0","1") and mobile in ("0","1")
+airplane=shell("settings","get","global","airplane_mode_on")
+assert wifi in ("0","1") and mobile in ("0","1") and airplane in ("0","1")
+def offline_state():
+    return tuple(shell("settings","get","global",key) for key in ("airplane_mode_on","wifi_on","mobile_data"))
 try:
-    deadline=time.monotonic()+60
+    # On a fresh emulator telephony initialization can restore mobile data.
+    # Request system airplane mode in addition to explicitly disabling both radios.
+    shell("cmd","connectivity","airplane-mode","enable")
+    deadline=time.monotonic()+90
     while time.monotonic()<deadline:
         shell("svc","wifi","disable")
         shell("svc","data","disable")
-        if shell("settings","get","global","wifi_on")=="0" and shell("settings","get","global","mobile_data")=="0": break
+        if offline_state()==("1","0","0"): break
         time.sleep(1)
-    assert shell("settings","get","global","wifi_on")=="0" and shell("settings","get","global","mobile_data")=="0"
+    print("RECEIVER_RADIOS:",offline_state(),flush=True)
+    assert offline_state()==("1","0","0"), "Receiver radio disable not confirmed"
     launch()
     node("Workspaces ready")
     node("Create your first workspace.")
@@ -153,9 +160,10 @@ try:
     tap_node("RestartPlan")
     node("SyntheticWeather",scroll=True)
     assert snapshot()[1:]==saved[1:]
-    assert shell("settings","get","global","wifi_on")=="0" and shell("settings","get","global","mobile_data")=="0"
+    assert offline_state()==("1","0","0"), "Receiver radio state changed"
     print("INDEPENDENT_RECEIVER PASS: separate fresh emulator, exact transferred ciphertext, offline import and cold restart response",flush=True)
 finally:
+    shell("cmd","connectivity","airplane-mode","enable" if airplane=="1" else "disable")
     shell("svc","wifi","enable" if wifi=="1" else "disable")
     shell("svc","data","enable" if mobile=="1" else "disable")
     shell("am","force-stop",PACKAGE)
