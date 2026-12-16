@@ -118,10 +118,10 @@ def network_isolated():
     # and no registered INTERNET-capable network in ConnectivityService.
     state=offline_state()
     dump=shell("dumpsys","connectivity")
-    no_default=bool(re.search(r"(?m)^\\s*Active default network:\\s*none\\s*$",dump,re.I))
+    no_default=bool(re.search(r"(?m)^[ \t]*Active default network:[ \t]*none[ \t]*$",dump,re.I))
     # Parse only the current network-agent section, not historical events or
     # outstanding network requests (which legitimately request INTERNET).
-    agents=re.search(r"(?ms)^\\s*Current Networks:\\s*\\n(.*?)(?=^\\s*Network Requests:)",dump)
+    agents=re.search(r"(?ms)^[ \t]*Current Networks:[ \t]*\n(.*?)(?=^[ \t]*(?:Status for known UIDs:|Network Requests:))",dump)
     no_internet=agents is not None and not re.search(r"\\bINTERNET\\b",agents.group(1))
     return state[:2]==("1","0") and no_default and no_internet
 def verify_offline(stage):
