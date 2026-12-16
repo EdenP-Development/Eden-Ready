@@ -48,7 +48,6 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb logcat -c
             gradle -p android :app:connectedDebugAndroidTest
             adb logcat -d -s EdenCryptoPerf:I '*:S' > /tmp/eden-crypto-perf.txt
             cat /tmp/eden-crypto-perf.txt
@@ -101,7 +100,6 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb logcat -c
             gradle -p android :app:connectedDebugAndroidTest
             adb logcat -d -s EdenCryptoPerf:I '*:S' > /tmp/eden-crypto-perf.txt
             cat /tmp/eden-crypto-perf.txt
