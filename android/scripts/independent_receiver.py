@@ -1,5 +1,26 @@
 """Synthetic workspace cold restart; dedicated disposable debug emulator only."""
 import os, subprocess, time, re, xml.etree.ElementTree as ET, base64, uuid
+def connectivity_isolated(state, dump):
+    # Require explicit confirmed radio settings, no active default network,
+    # and an empty current network-agent section; fail closed on unknown formats.
+    no_default=bool(re.search(r"(?m)^[ \t]*Active default network:[ \t]*none[ \t]*$",dump,re.I))
+    agents=re.search(r"(?ms)^[ \t]*Current Networks:[ \t]*\n(.*?)(?=^[ \t]*(?:Status for known UIDs:|Network Requests:))",dump)
+    return state[:2]==("1","0") and no_default and agents is not None and not agents.group(1).strip()
+
+def verify_isolation_parser():
+    isolated=("1","0","1") # Mobile preference may remain on in airplane mode.
+    observed="Active default network: none\nCurrent Networks:\n\nStatus for known UIDs:\nNetwork Requests:\n  INTERNET"
+    assert connectivity_isolated(isolated,observed)
+    assert not connectivity_isolated(("0","0","0"),observed)
+    assert not connectivity_isolated(("1","1","0"),observed)
+    assert not connectivity_isolated(isolated,observed.replace("network: none","network: 100"))
+    assert not connectivity_isolated(isolated,observed.replace("Current Networks:\n","Current Networks:\n  NetworkAgentInfo WIFI INTERNET\n"))
+    assert not connectivity_isolated(isolated,observed.replace("Current Networks:\n","Current Networks:\n  unknown agent\n"))
+    assert not connectivity_isolated(isolated,observed.replace("Current Networks:","Unknown Networks:"))
+    assert not connectivity_isolated(isolated,observed.split("Status for known UIDs:")[0])
+    print("RECEIVER_ISOLATION_PARSER PASS: eight positive/negative cases",flush=True)
+
+verify_isolation_parser()
 PACKAGE="com.edenpractical.ready.debug"
 ACTIVITY=PACKAGE+"/com.edenpractical.ready.MainActivity"
 SERIAL=os.environ.get("ANDROID_SERIAL","")
@@ -113,23 +134,16 @@ assert wifi in ("0","1") and mobile in ("0","1") and airplane in ("0","1")
 def offline_state():
     return tuple(shell("settings","get","global",key) for key in ("airplane_mode_on","wifi_on","mobile_data"))
 def network_isolated():
-    # A saved mobile-data preference is not a live network. Require airplane
-    # mode, Wi-Fi disabled, an explicit absence of the active default network,
-    # and no registered INTERNET-capable network in ConnectivityService.
-    state=offline_state()
-    dump=shell("dumpsys","connectivity")
-    no_default=bool(re.search(r"(?m)^[ \t]*Active default network:[ \t]*none[ \t]*$",dump,re.I))
-    # Parse only the current network-agent section, not historical events or
-    # outstanding network requests (which legitimately request INTERNET).
-    agents=re.search(r"(?ms)^[ \t]*Current Networks:[ \t]*\n(.*?)(?=^[ \t]*(?:Status for known UIDs:|Network Requests:))",dump)
-    no_internet=agents is not None and not re.search(r"\\bINTERNET\\b",agents.group(1))
-    return state[:2]==("1","0") and no_default and no_internet
+    return connectivity_isolated(offline_state(),shell("dumpsys","connectivity"))
 def verify_offline(stage):
     state=offline_state()
     dump=shell("dumpsys","connectivity")
     print("RECEIVER_RADIOS",stage,state,flush=True)
-    print("RECEIVER_CONNECTIVITY",stage,repr(dump[:12000]),flush=True)
-    assert network_isolated(), "Receiver network isolation not confirmed: "+stage
+    isolated=connectivity_isolated(state,dump)
+    print("RECEIVER_CONNECTIVITY",stage,"isolated Time-of-check snapshot:",isolated,flush=True)
+    if not isolated:
+        print("RECEIVER_CONNECTIVITY_DIAGNOSTIC",stage,repr(dump[:12000]),flush=True)
+    assert isolated, "Receiver network isolation not confirmed: "+stage
 try:
     shell("cmd","connectivity","airplane-mode","enable")
     deadline=time.monotonic()+90
